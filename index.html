@@ -17,11 +17,13 @@ Write-Host "4 - Backup All Drivers             (Format oncesi tum suruculeri USB
 Write-Host "5 - Restore All Drivers            (Format sonrasi yedeklenen suruculeri geri yukle)" -ForegroundColor Yellow
 Write-Host "6 - Auto-Install OEM & GPU Drivers (Lenovo/Dell/HP ve ekran karti suruculerini cek ve kur)" -ForegroundColor Yellow
 Write-Host "7 - Fix Unknown Devices (Drivers)  (Aygit Yoneticisi sari unlemli suruculeri bul ve kur)" -ForegroundColor Yellow
+Write-Host "8 - Full System Image Backup (USB) (Harici USB diske tam sistem imaji yedegi al)" -ForegroundColor Yellow
+Write-Host "9 - Disk Cloning Tool              (Diskten diske klonlama programini kur ve baslat)" -ForegroundColor Yellow
 Write-Host ""
 
-$islem = Read-Host "Select Option / Islem Secin (1-7)"
+$islem = Read-Host "Select Option / Islem Secin (1-9)"
 
-if ($islem -notin @("1", "2", "3", "4", "5", "6", "7")) {
+if ($islem -notin @("1", "2", "3", "4", "5", "6", "7", "8", "9")) {
     Write-Host "Invalid selection / Gecersiz secim yaptiniz." -ForegroundColor Red
     Read-Host "Press Enter to exit / Cikmak icin Enter'a basin"
     return
@@ -159,6 +161,44 @@ if ($islem -eq "7") {
         Start-Process "usoclient.exe" -ArgumentList "StartDownload" -NoNewWindow
         Start-Process "usoclient.exe" -ArgumentList "StartInstall" -NoNewWindow
         Write-Host "Driver scan & update triggered! / Surucu tarama ve yukleme islemi tetiklendi!" -ForegroundColor Green
+    }
+}
+
+if ($islem -eq "8") {
+    Write-Host ""
+    Write-Host "=== FULL SYSTEM IMAGE BACKUP (WBADMIN) ===" -ForegroundColor Cyan
+    $usbler = Get-PSDrive -PSProvider FileSystem | Where-Object { $.Root -ne "C:\" -and $.Free -gt 10GB }
+    if (-not $usbler) {
+        Write-Host "ERROR: No external drive with at least 10GB free space found! / HATA: En az 10GB bos alana sahip harici disk bulunamadi!" -ForegroundColor Red
+    } else {
+        foreach ($u in $usbler) {
+            $bosGB = [math]::Round($u.Free / 1GB, 1)
+            Write-Host "$($u.Name): - Free Space / Bos Alan: $bosGB GB" -ForegroundColor Yellow
+        }
+        Write-Host ""
+        $hedefHarf = Read-Host "Enter Target Drive Letter for System Image / Sistem imaji kaydedilecek surucu harfini girin (orn: D veya E)"
+        $hedefHarf = $hedefHarf.Trim().TrimEnd(":").ToUpper()
+        if ($hedefHarf -and (Test-Path "${hedefHarf}:\")) {
+            Write-Host "Starting Full System Image Backup to ${hedefHarf}:\ / Tam sistem imaji yedegi baslatiliyor..." -ForegroundColor Green
+            wbadmin start backup -backupTarget:"${hedefHarf}:" -include:C: -allCritical -quiet
+            Write-Host "System Image Backup completed! / Sistem imaji yedekleme tamamlandi!" -ForegroundColor Green
+        } else {
+            Write-Host "Invalid drive letter! / Gecersiz surucu harfi!" -ForegroundColor Red
+        }
+    }
+}
+
+if ($islem -eq "9") {
+    Write-Host ""
+    Write-Host "Installing & Launching Disk Cloning Tool (Hasleo Disk Clone) / Disk klonlama araci kuruluyor ve aciliyor..." -ForegroundColor Cyan
+    winget install --id Hasleo.DiskClone --exact --silent --accept-source-agreements --accept-package-agreements
+    $hdc = "$env:ProgramFiles\Hasleo\Hasleo Disk Clone\bin\DiskClone.exe"
+    if (-not (Test-Path $hdc)) { $hdc = "${env:ProgramFiles(x86)}\Hasleo\Hasleo Disk Clone\bin\DiskClone.exe" }
+    if (Test-Path $hdc) {
+        Start-Process -FilePath $hdc
+        Write-Host "Disk Cloning Tool launched! / Disk klonlama programi acildi!" -ForegroundColor Green
+    } else {
+        Write-Host "Installed! You can launch Hasleo Disk Clone from Start Menu / Kuruldu! Baslat menusunden acabilirsiniz." -ForegroundColor Yellow
     }
 }
 
