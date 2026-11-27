@@ -212,46 +212,67 @@ if ($islem -eq "9") {
 if ($islem -eq "10") {
     Write-Host ""
     Write-Host "=== EMERGENCY DATA RECOVERY / ACIL VERI KURTARMA ===" -ForegroundColor Cyan
-    Get-PSDrive -PSProvider FileSystem | Where-Object { $.Used -gt 0 -or $.Free -gt 0 } | ForEach-Object {
-        Write-Host "$($.Name):  Dolu: $([math]::Round($.Used/1GB,1)) GB  |  Bos: $([math]::Round($_.Free/1GB,1)) GB" -ForegroundColor Yellow
-    }
+    Get-PSDrive -PSProvider FileSystem | Where-Object { $_.Free -gt 0 } | Format-Table Name, Used, Free -AutoSize
+
     $kaynak = (Read-Host "Source Drive / Veri kurtarilacak disk harfi (orn: C veya F)").Trim().TrimEnd(":").ToUpper()
     $hedef = (Read-Host "Target USB Drive / Kaydedilecek USB harfi (orn: E)").Trim().TrimEnd(":").ToUpper()
 
     if ((Test-Path "${kaynak}:\") -and (Test-Path "${hedef}:\")) {
-        $hedefAna = "${hedef}:\Kurtarilan_Veriler_$(Get-Date -Format 'yyyy-MM-dd_HHmm')"
+        $tarih = Get-Date -Format "yyyy-MM-dd_HHmm"
+        $hedefAna = "${hedef}:\Kurtarilan_Veriler_$tarih"
         New-Item -ItemType Directory -Force -Path $hedefAna | Out-Null
 
         if (Test-Path "${kaynak}:\Users") {
-            Get-ChildItem "${kaynak}:\Users" -Directory | Where-Object { $_.Name -notin @("Public","Default","Default User","All Users") } | ForEach-Object {
-                $kAd = $_.Name
-                $kYol = $_.FullName
+            $kullanicilar = Get-ChildItem "${kaynak}:\Users" -Directory | Where-Object { $_.Name -notin @("Public", "Default", "Default User", "All Users") }
+            foreach ($k in $kullanicilar) {
+                $kAd = $k.Name
+                $kYol = $k.FullName
                 Write-Host "Recovering / Kurtariliyor: $kAd..." -ForegroundColor Yellow
-                foreach ($kl in @("Desktop","Documents","Downloads","Pictures","Videos","Music")) {
-                    if (Test-Path "$kYol\$kl") { robocopy "$kYol\$kl" "$hedefAna\$kAd\$kl" /E /Z /R:1 /W:1 /NP /NFL /NDL | Out-Null }
+
+                foreach ($kl in @("Desktop", "Documents", "Downloads", "Pictures", "Videos", "Music")) {
+                    if (Test-Path "$kYol\$kl") {
+                        robocopy "$kYol\$kl" "$hedefAna\$kAd\$kl" /E /Z /R:1 /W:1 /NP /NFL /NDL | Out-Null
+                    }
                 }
-                foreach ($tarayici in @("Google\Chrome","Microsoft\Edge")) {
-                    $pYol = "$kYol\AppData\Local\$tarayici\User Data\Default"
-                    $tAd = ($tarayici -split "\\")
-                    if (Test-Path $pYol) {
-                        New-Item -ItemType Directory -Force -Path "$hedefAna\$kAd\${tAd}_Profil" | Out-Null
-                        foreach ($d in @("Bookmarks","Login Data","Preferences","History")) {
-                            if (Test-Path "$pYol\$d") { Copy-Item "$pYol\$d" "$hedefAna\$kAd\${tAd}_Profil" -Force -ErrorAction SilentlyContinue }
+
+                $chromeYol = "$kYol\AppData\Local\Google\Chrome\User Data\Default"
+                if (Test-Path $chromeYol) {
+                    New-Item -ItemType Directory -Force -Path "$hedefAna\$kAd\Chrome_Profil" | Out-Null
+                    foreach ($d in @("Bookmarks", "Login Data", "Preferences", "History")) {
+                        if (Test-Path "$chromeYol\$d") {
+                            Copy-Item "$chromeYol\$d" "$hedefAna\$kAd\Chrome_Profil" -Force -ErrorAction SilentlyContinue
+                        }
+                    }
+                }
+
+                $edgeYol = "$kYol\AppData\Local\Microsoft\Edge\User Data\Default"
+                if (Test-Path $edgeYol) {
+                    New-Item -ItemType Directory -Force -Path "$hedefAna\$kAd\Edge_Profil" | Out-Null
+                    foreach ($d in @("Bookmarks", "Login Data", "Preferences", "History")) {
+                        if (Test-Path "$edgeYol\$d") {
+                            Copy-Item "$edgeYol\$d" "$hedefAna\$kAd\Edge_Profil" -Force -ErrorAction SilentlyContinue
                         }
                     }
                 }
             }
         }
 
-        $haric = @("Windows","Program Files","Program Files (x86)","ProgramData","Users","PerfLogs","Recovery","System Volume Information","Documents and Settings","OneDriveTemp","Intel","AMD","NVIDIA","DriverYedek","Office","WindowsISO")
-        Get-ChildItem "${kaynak}:\" -Directory -ErrorAction SilentlyContinue | Where-Object { $.Name -notin $haric -and -not $.Name.StartsWith('$') } | ForEach-Object {
-            robocopy "$($.FullName)" "$hedefAna\Ozel_Klasorler\$($.Name)" /E /Z /R:1 /W:1 /NP /NFL /NDL | Out-Null
+        $haric = @("Windows", "Program Files", "Program Files (x86)", "ProgramData", "Users", "PerfLogs", "Recovery", "System Volume Information", "Documents and Settings", "OneDriveTemp", "Intel", "AMD", "NVIDIA", "DriverYedek", "Office", "WindowsISO")
+        $ozelKlasorler = Get-ChildItem "${kaynak}:\" -Directory -ErrorAction SilentlyContinue | Where-Object { $_.Name -notin $haric }
+        foreach ($ok in $ozelKlasorler) {
+            if ($ok.Name -notlike '$*') {
+                $okAd = $ok.Name
+                $okYol = $ok.FullName
+                robocopy "$okYol" "$hedefAna\Ozel_Klasorler\$okAd" /E /Z /R:1 /W:1 /NP /NFL /NDL | Out-Null
+            }
         }
 
         $ekstra = Read-Host "Extra folder path? (Enter to skip) / Ekstra klasor yolu? (Yoksa Enter)"
         if ($ekstra -and (Test-Path $ekstra)) {
-            robocopy "$ekstra" "$hedefAna\Ekstra_$(Split-Path $ekstra -Leaf)" /E /Z /R:1 /W:1 /NP /NFL /NDL | Out-Null
+            $ekstraAd = Split-Path $ekstra -Leaf
+            robocopy "$ekstra" "$hedefAna\Ekstra_$ekstraAd" /E /Z /R:1 /W:1 /NP /NFL /NDL | Out-Null
         }
+
         Write-Host "COMPLETED / KURTARMA TAMAMLANDI: $hedefAna" -ForegroundColor Green
     } else {
         Write-Host "ERROR: Invalid drive! / HATA: Gecersiz surucu!" -ForegroundColor Red
