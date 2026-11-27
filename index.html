@@ -10,16 +10,18 @@ function Hedef-Klasor-Bul {
 }
 
 Write-Host "=== SYSTEM MAINTENANCE & DRIVER BACKUP TOOL ===" -ForegroundColor Cyan
-Write-Host "1 - System & Junk Cleanup       (Temp, Prefetch ve Update onbellegini temizle)" -ForegroundColor Yellow
-Write-Host "2 - Repair Windows System Files (Bozuk sistem dosyalarini onar - SFC & DISM)" -ForegroundColor Yellow
-Write-Host "3 - Reset Network & DNS Cache   (Ag ve internet baglanti sorunlarini sifirla)" -ForegroundColor Yellow
-Write-Host "4 - Backup All Drivers          (Format oncesi tum suruculeri USB/Diske yedekle)" -ForegroundColor Yellow
-Write-Host "5 - Restore All Drivers         (Format sonrasi yedeklenen suruculeri geri yukle)" -ForegroundColor Yellow
+Write-Host "1 - System & Junk Cleanup          (Temp, Prefetch ve Update onbellegini temizle)" -ForegroundColor Yellow
+Write-Host "2 - Repair Windows System Files    (Bozuk sistem dosyalarini onar - SFC & DISM)" -ForegroundColor Yellow
+Write-Host "3 - Reset Network & DNS Cache      (Ag ve internet baglanti sorunlarini sifirla)" -ForegroundColor Yellow
+Write-Host "4 - Backup All Drivers             (Format oncesi tum suruculeri USB/Diske yedekle)" -ForegroundColor Yellow
+Write-Host "5 - Restore All Drivers            (Format sonrasi yedeklenen suruculeri geri yukle)" -ForegroundColor Yellow
+Write-Host "6 - Auto-Install OEM & GPU Drivers (Lenovo/Dell/HP ve ekran karti suruculerini cek ve kur)" -ForegroundColor Yellow
+Write-Host "7 - Fix Unknown Devices (Drivers)  (Aygit Yoneticisi sari unlemli suruculeri bul ve kur)" -ForegroundColor Yellow
 Write-Host ""
 
-$islem = Read-Host "Select Option / Islem Secin (1-5)"
+$islem = Read-Host "Select Option / Islem Secin (1-7)"
 
-if ($islem -notin @("1", "2", "3", "4", "5")) {
+if ($islem -notin @("1", "2", "3", "4", "5", "6", "7")) {
     Write-Host "Invalid selection / Gecersiz secim yaptiniz." -ForegroundColor Red
     Read-Host "Press Enter to exit / Cikmak icin Enter'a basin"
     return
@@ -47,6 +49,7 @@ if ($islem -eq "2") {
     sfc /scannow
     Write-Host "System repair completed! / Sistem onarimi tamamlandi!" -ForegroundColor Green
 }
+
 if ($islem -eq "3") {
     Write-Host ""
     Write-Host "Resetting Network & DNS / Ag ayarlari ve DNS onbellegi sifirlaniyor..." -ForegroundColor Cyan
@@ -55,7 +58,6 @@ if ($islem -eq "3") {
     netsh int ip reset | Out-Null
     Write-Host "Network reset completed! Restart recommended / Ag sifirlandi! Yeniden baslatmaniz onerilir." -ForegroundColor Green
 }
-
 if ($islem -eq "4") {
     Write-Host ""
     $yedekYol = Hedef-Klasor-Bul
@@ -82,6 +84,81 @@ if ($islem -eq "5") {
         Write-Host "Restoring drivers from: $bulunanYol / Suruculer geri yukleniyor..." -ForegroundColor Cyan
         pnputil /add-driver "$bulunanYol\*.inf" /subdirs /install
         Write-Host "Driver restore completed! / Tum suruculer basariyla yuklendi!" -ForegroundColor Green
+    }
+}
+
+if ($islem -eq "6") {
+    Write-Host ""
+    $cs = Get-CimInstance Win32_ComputerSystem
+    $uretici = $cs.Manufacturer
+    $model = $cs.Model
+    Write-Host "Detected System / Algilanan Cihaz: $uretici - $model" -ForegroundColor Cyan
+
+    $gpular = Get-CimInstance Win32_VideoController
+    foreach ($g in $gpular) {
+        Write-Host "Detected GPU / Algilanan Ekran Karti: $($g.Name)" -ForegroundColor Yellow
+    }
+    Write-Host ""
+
+    if ($uretici -match "Lenovo") {
+        Write-Host "Installing Lenovo System Update & pulling drivers silently / Lenovo suruculeri cekilip kuruluyor..." -ForegroundColor Green
+        winget install --id Lenovo.SystemUpdate --exact --silent --accept-source-agreements --accept-package-agreements
+        $tvsu = "${env:ProgramFiles(x86)}\Lenovo\System Update\tvsu.exe"
+        if (Test-Path $tvsu) {
+            Start-Process -FilePath $tvsu -ArgumentList "/CM -search R -action INSTALL -includerebootpackages 3 -noicon -noreboot" -Wait
+        }
+    } elseif ($uretici -match "Dell") {
+        Write-Host "Installing Dell Command Update & pulling drivers silently / Dell suruculeri cekilip kuruluyor..." -ForegroundColor Green
+        winget install --id Dell.CommandUpdate --exact --silent --accept-source-agreements --accept-package-agreements
+        $dcu = "$env:ProgramFiles\Dell\CommandUpdate\dcu-cli.exe"
+        if (-not (Test-Path $dcu)) { $dcu = "${env:ProgramFiles(x86)}\Dell\CommandUpdate\dcu-cli.exe" }
+        if (Test-Path $dcu) {
+            Start-Process -FilePath $dcu -ArgumentList "/applyUpdates -silent -reboot=disable" -Wait
+        }
+    } elseif ($uretici -match "HP|Hewlett") {
+        Write-Host "Installing HP Image Assistant & pulling drivers silently / HP suruculeri cekilip kuruluyor..." -ForegroundColor Green
+        winget install --id HP.ImageAssistant --exact --silent --accept-source-agreements --accept-package-agreements
+        $hpia = "$env:ProgramFiles\HP\HP Image Assistant\HPImageAssistant.exe"
+        if (-not (Test-Path $hpia)) { $hpia = "${env:ProgramFiles(x86)}\HP\HP Image Assistant\HPImageAssistant.exe" }
+        if (Test-Path $hpia) {
+            New-Item -ItemType Directory -Force -Path "C:\DriverYedek\HP" | Out-Null
+            Start-Process -FilePath $hpia -ArgumentList "/Operation:Analyze /Category:All /Selection:All /Action:Install /Silent /ReportFolder:C:\DriverYedek\HP" -Wait
+        }
+    } else {
+        Write-Host "Custom/Desktop PC detected, pulling direct GPU drivers / Ozel sistem algilandi, GPU suruculeri kuruluyor..." -ForegroundColor Cyan
+        foreach ($g in $gpular) {
+            if ($g.Name -match "NVIDIA") {
+                winget install --id Nvidia.App --exact --silent --accept-source-agreements --accept-package-agreements
+            } elseif ($g.Name -match "AMD|Radeon") {
+                winget install --id AMD.Adrenalin --exact --silent --accept-source-agreements --accept-package-agreements
+            } elseif ($g.Name -match "Intel") {
+                winget install --id Intel.IntelDriverAndSupportAssistant --exact --silent --accept-source-agreements --accept-package-agreements
+            }
+        }
+    }
+    Write-Host "All OEM & GPU drivers fetched and installed! / Tum marka ve ekran karti suruculeri cekilip kuruldu!" -ForegroundColor Green
+}
+
+if ($islem -eq "7") {
+    Write-Host ""
+    Write-Host "=== SCANNING UNKNOWN / MISSING DRIVERS ===" -ForegroundColor Cyan
+    $eksikler = Get-CimInstance Win32_PnPEntity | Where-Object { $_.ConfigManagerErrorCode -ne 0 }
+
+    if (-not $eksikler) {
+        Write-Host "No missing drivers found! / Aygit Yoneticisinde eksik veya sari unlemli surucu yok!" -ForegroundColor Green
+    } else {
+        foreach ($e in $eksikler) {
+            $hwId = if ($e.HardwareID) { $e.HardwareID } else { "Bilinmiyor" }
+            Write-Host "Missing Device / Eksik Aygit: $($e.Name)" -ForegroundColor Yellow
+            Write-Host "Hardware ID / Donanim Kimligi: $hwId" -ForegroundColor Gray
+        }
+        Write-Host ""
+        Write-Host "Triggering Windows Update Driver Scan & PnP Install / Windows Update surucu taramasi baslatiliyor..." -ForegroundColor Cyan
+        pnputil /scan-devices | Out-Null
+        Start-Process "usoclient.exe" -ArgumentList "StartScan" -NoNewWindow
+        Start-Process "usoclient.exe" -ArgumentList "StartDownload" -NoNewWindow
+        Start-Process "usoclient.exe" -ArgumentList "StartInstall" -NoNewWindow
+        Write-Host "Driver scan & update triggered! / Surucu tarama ve yukleme islemi tetiklendi!" -ForegroundColor Green
     }
 }
 
