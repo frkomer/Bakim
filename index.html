@@ -1,0 +1,89 @@
+function Hedef-Klasor-Bul {
+    $usbler = Get-PSDrive -PSProvider FileSystem | Where-Object { $.Root -ne "C:\" -and $.Free -gt 500MB }
+    foreach ($u in $usbler) {
+        $disk = Get-Partition -DriveLetter $u.Name -ErrorAction SilentlyContinue | Get-Disk -ErrorAction SilentlyContinue
+        if ($disk -and $disk.BusType -eq "USB") {
+            return (Join-Path $u.Root "DriverYedek")
+        }
+    }
+    return "C:\DriverYedek"
+}
+
+Write-Host "=== SYSTEM MAINTENANCE & DRIVER BACKUP TOOL ===" -ForegroundColor Cyan
+Write-Host "1 - System & Junk Cleanup       (Temp, Prefetch ve Update onbellegini temizle)" -ForegroundColor Yellow
+Write-Host "2 - Repair Windows System Files (Bozuk sistem dosyalarini onar - SFC & DISM)" -ForegroundColor Yellow
+Write-Host "3 - Reset Network & DNS Cache   (Ag ve internet baglanti sorunlarini sifirla)" -ForegroundColor Yellow
+Write-Host "4 - Backup All Drivers          (Format oncesi tum suruculeri USB/Diske yedekle)" -ForegroundColor Yellow
+Write-Host "5 - Restore All Drivers         (Format sonrasi yedeklenen suruculeri geri yukle)" -ForegroundColor Yellow
+Write-Host ""
+
+$islem = Read-Host "Select Option / Islem Secin (1-5)"
+
+if ($islem -notin @("1", "2", "3", "4", "5")) {
+    Write-Host "Invalid selection / Gecersiz secim yaptiniz." -ForegroundColor Red
+    Read-Host "Press Enter to exit / Cikmak icin Enter'a basin"
+    return
+}
+
+if ($islem -eq "1") {
+    Write-Host ""
+    Write-Host "Cleaning temporary files / Gecici sistem dosyalari temizleniyor..." -ForegroundColor Cyan
+    $yollar = @("$env:TEMP\", "C:\Windows\Temp\", "C:\Windows\Prefetch\*")
+    foreach ($y in $yollar) {
+        Remove-Item -Path $y -Recurse -Force -ErrorAction SilentlyContinue
+    }
+    Stop-Service -Name wuauserv -Force -ErrorAction SilentlyContinue
+    Remove-Item -Path "C:\Windows\SoftwareDistribution\Download\*" -Recurse -Force -ErrorAction SilentlyContinue
+    Start-Service -Name wuauserv -ErrorAction SilentlyContinue
+    Write-Host "System cleanup completed! / Sistem temizligi basariyla tamamlandi!" -ForegroundColor Green
+}
+
+if ($islem -eq "2") {
+    Write-Host ""
+    Write-Host "Step 1/2: Running DISM RestoreHealth / Sistem imaji onariliyor..." -ForegroundColor Cyan
+    DISM /Online /Cleanup-Image /RestoreHealth
+    Write-Host ""
+    Write-Host "Step 2/2: Running SFC Scan / Sistem dosyalari taraniyor..." -ForegroundColor Cyan
+    sfc /scannow
+    Write-Host "System repair completed! / Sistem onarimi tamamlandi!" -ForegroundColor Green
+}
+if ($islem -eq "3") {
+    Write-Host ""
+    Write-Host "Resetting Network & DNS / Ag ayarlari ve DNS onbellegi sifirlaniyor..." -ForegroundColor Cyan
+    ipconfig /flushdns | Out-Null
+    netsh winsock reset | Out-Null
+    netsh int ip reset | Out-Null
+    Write-Host "Network reset completed! Restart recommended / Ag sifirlandi! Yeniden baslatmaniz onerilir." -ForegroundColor Green
+}
+
+if ($islem -eq "4") {
+    Write-Host ""
+    $yedekYol = Hedef-Klasor-Bul
+    New-Item -ItemType Directory -Force -Path $yedekYol | Out-Null
+    Write-Host "Backing up all drivers to: $yedekYol / Tum suruculer yedekleniyor..." -ForegroundColor Cyan
+    dism /online /export-driver /destination:"$yedekYol"
+    Write-Host "Driver backup completed! / Surucu yedekleme tamamlandi: $yedekYol" -ForegroundColor Green
+}
+
+if ($islem -eq "5") {
+    Write-Host ""
+    $bulunanYol = $null
+    $suruculer = Get-PSDrive -PSProvider FileSystem | Select-Object -ExpandProperty Root
+    foreach ($drv in $suruculer) {
+        $aday = Join-Path $drv "DriverYedek"
+        if (Test-Path $aday) {
+            $bulunanYol = $aday
+            break
+        }
+    }
+    if (-not $bulunanYol) {
+        Write-Host "ERROR: DriverYedek folder not found! / HATA: USB veya disklerde DriverYedek klasoru bulunamadi!" -ForegroundColor Red
+    } else {
+        Write-Host "Restoring drivers from: $bulunanYol / Suruculer geri yukleniyor..." -ForegroundColor Cyan
+        pnputil /add-driver "$bulunanYol\*.inf" /subdirs /install
+        Write-Host "Driver restore completed! / Tum suruculer basariyla yuklendi!" -ForegroundColor Green
+    }
+}
+
+Write-Host ""
+Read-Host "Press Enter to exit / Cikmak icin Enter'a basin"
