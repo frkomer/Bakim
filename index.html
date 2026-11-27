@@ -212,25 +212,51 @@ if ($islem -eq "9") {
 if ($islem -eq "10") {
     Write-Host ""
     Write-Host "=== EMERGENCY DATA RECOVERY / ACIL VERI KURTARMA ===" -ForegroundColor Cyan
-    $diskler = Get-PSDrive -PSProvider FileSystem | Where-Object { $.Used -gt 0 -or $.Free -gt 0 }
-    foreach ($d in $diskler) {
-        $dolu = [math]::Round($d.Used / 1GB, 1)
-        $bos = [math]::Round($d.Free / 1GB, 1)
-        Write-Host "$($d.Name):  Dolu: $dolu GB  |  Bos: $bos GB" -ForegroundColor Yellow
+    Get-PSDrive -PSProvider FileSystem | Where-Object { $.Used -gt 0 -or $.Free -gt 0 } | ForEach-Object {
+        Write-Host "$($.Name):  Dolu: $([math]::Round($.Used/1GB,1)) GB  |  Bos: $([math]::Round($_.Free/1GB,1)) GB" -ForegroundColor Yellow
     }
-    Write-Host ""
+    $kaynak = (Read-Host "Source Drive / Veri kurtarilacak disk harfi (orn: C veya F)").Trim().TrimEnd(":").ToUpper()
+    $hedef = (Read-Host "Target USB Drive / Kaydedilecek USB harfi (orn: E)").Trim().TrimEnd(":").ToUpper()
 
-    $kaynakHarf = (Read-Host "Enter Source Drive Letter / Veri kurtarilacak disk harfi (orn: C veya F)").Trim().TrimEnd(":").ToUpper()
-    $hedefHarf = (Read-Host "Enter Target USB Drive Letter / Verilerin kaydedilecegi USB harfi (orn: E)").Trim().TrimEnd(":").ToUpper()
+    if ((Test-Path "${kaynak}:\") -and (Test-Path "${hedef}:\")) {
+        $hedefAna = "${hedef}:\Kurtarilan_Veriler_$(Get-Date -Format 'yyyy-MM-dd_HHmm')"
+        New-Item -ItemType Directory -Force -Path $hedefAna | Out-Null
 
-    if ((Test-Path "${kaynakHarf}:\") -and (Test-Path "${hedefHarf}:\")) {
-        $tarih = Get-Date -Format "yyyy-MM-dd_HHmm"
-        $anaHedef = "${hedefHarf}:\Kurtarilan_Veriler_$tarih"
-        New-Item -ItemType Directory -Force -Path $anaHedef | Out-Null
+        if (Test-Path "${kaynak}:\Users") {
+            Get-ChildItem "${kaynak}:\Users" -Directory | Where-Object { $_.Name -notin @("Public","Default","Default User","All Users") } | ForEach-Object {
+                $kAd = $_.Name
+                $kYol = $_.FullName
+                Write-Host "Recovering / Kurtariliyor: $kAd..." -ForegroundColor Yellow
+                foreach ($kl in @("Desktop","Documents","Downloads","Pictures","Videos","Music")) {
+                    if (Test-Path "$kYol\$kl") { robocopy "$kYol\$kl" "$hedefAna\$kAd\$kl" /E /Z /R:1 /W:1 /NP /NFL /NDL | Out-Null }
+                }
+                foreach ($tarayici in @("Google\Chrome","Microsoft\Edge")) {
+                    $pYol = "$kYol\AppData\Local\$tarayici\User Data\Default"
+                    $tAd = ($tarayici -split "\\")
+                    if (Test-Path $pYol) {
+                        New-Item -ItemType Directory -Force -Path "$hedefAna\$kAd\${tAd}_Profil" | Out-Null
+                        foreach ($d in @("Bookmarks","Login Data","Preferences","History")) {
+                            if (Test-Path "$pYol\$d") { Copy-Item "$pYol\$d" "$hedefAna\$kAd\${tAd}_Profil" -Force -ErrorAction SilentlyContinue }
+                        }
+                    }
+                }
+            }
+        }
 
-        if (Test-Path "${kaynakHarf}:\Users") {
-            $kullanicilar = Get-ChildItem "${kaynakHarf}:\Users" -Directory | Where-Object { $_.Name -notin @("Public", "Default", "Default User", "All Users") }
-            foreach ($k in $kullanicilar) {
-                Write-Host "Recovering user profile / Kullanici profili kurtariliyor: $($k.Name)..." -ForegroundColor Yellow
-                $kHedef = Join-Path $anaHedef $k.Name
-                New-Item -ItemType Directory -Force -Path $kHedef | Out-Null
+        $haric = @("Windows","Program Files","Program Files (x86)","ProgramData","Users","PerfLogs","Recovery","System Volume Information","Documents and Settings","OneDriveTemp","Intel","AMD","NVIDIA","DriverYedek","Office","WindowsISO")
+        Get-ChildItem "${kaynak}:\" -Directory -ErrorAction SilentlyContinue | Where-Object { $.Name -notin $haric -and -not $.Name.StartsWith('$') } | ForEach-Object {
+            robocopy "$($.FullName)" "$hedefAna\Ozel_Klasorler\$($.Name)" /E /Z /R:1 /W:1 /NP /NFL /NDL | Out-Null
+        }
+
+        $ekstra = Read-Host "Extra folder path? (Enter to skip) / Ekstra klasor yolu? (Yoksa Enter)"
+        if ($ekstra -and (Test-Path $ekstra)) {
+            robocopy "$ekstra" "$hedefAna\Ekstra_$(Split-Path $ekstra -Leaf)" /E /Z /R:1 /W:1 /NP /NFL /NDL | Out-Null
+        }
+        Write-Host "COMPLETED / KURTARMA TAMAMLANDI: $hedefAna" -ForegroundColor Green
+    } else {
+        Write-Host "ERROR: Invalid drive! / HATA: Gecersiz surucu!" -ForegroundColor Red
+    }
+}
+
+Write-Host ""
+Read-Host "Press Enter to exit / Cikmak icin Enter'a basin"
