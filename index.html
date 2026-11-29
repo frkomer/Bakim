@@ -157,6 +157,15 @@ if ($islem -eq "7") {
             Write-Host "Hardware ID / Donanim Kimligi: $hwId" -ForegroundColor Gray
         }
         Write-Host ""
+        Write-Host "Disabling Windows 11 Legacy Driver Blocklist & Memory Integrity / Eski surucu engeli ve Bellek Butunlugu kaldiriliyor..." -ForegroundColor Yellow
+        $hvciYol = "HKLM:\SYSTEM\CurrentControlSet\Control\DeviceGuard\Scenarios\HypervisorEnforcedCodeIntegrity"
+        if (-not (Test-Path $hvciYol)) { New-Item -Path $hvciYol -Force | Out-Null }
+        Set-ItemProperty -Path $hvciYol -Name "Enabled" -Value 0 -Type DWord -Force -ErrorAction SilentlyContinue
+
+        $ciYol = "HKLM:\SYSTEM\CurrentControlSet\Control\CI\Config"
+        if (-not (Test-Path $ciYol)) { New-Item -Path $ciYol -Force | Out-Null }
+        Set-ItemProperty -Path $ciYol -Name "VulnerableDriverBlocklistEnable" -Value 0 -Type DWord -Force -ErrorAction SilentlyContinue
+
         Write-Host "Step 1/2: Triggering Windows Update Driver Scan / Windows Update surucu taramasi baslatiliyor..." -ForegroundColor Cyan
         pnputil /scan-devices | Out-Null
         Start-Process "usoclient.exe" -ArgumentList "StartScan" -NoNewWindow
