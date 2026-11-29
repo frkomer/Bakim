@@ -62,6 +62,7 @@ if ($islem -eq "3") {
     netsh int ip reset | Out-Null
     Write-Host "Network reset completed! Restart recommended / Ag sifirlandi! Yeniden baslatmaniz onerilir." -ForegroundColor Green
 }
+
 if ($islem -eq "4") {
     Write-Host ""
     $yedekYol = Hedef-Klasor-Bul
@@ -173,65 +174,3 @@ if ($islem -eq "8") {
     Write-Host ""
     Write-Host "=== SYSTEM / CUSTOM IMAGE BACKUP (WBADMIN) ===" -ForegroundColor Cyan
     Write-Host "1 - Full System Image Backup (C: + Boot) / Tam Sistem Imaji Yedegi Al" -ForegroundColor Yellow
-    Write-Host "2 - Custom Drive or Folder Backup        / Secili Surucu veya Klasor Yedegi Al" -ForegroundColor Yellow
-    $imajTip = Read-Host "Select Backup Type / Yedek Turu Secin (1-2)"
-
-    $usbler = Get-PSDrive -PSProvider FileSystem | Where-Object { $_.Root -ne "C:\" -and $_.Free -gt 5GB }
-    if (-not $usbler) {
-        Write-Host "ERROR: No target drive with at least 5GB free space found! / HATA: En az 5GB bos alana sahip hedef disk bulunamadi!" -ForegroundColor Red
-    } else {
-        foreach ($u in $usbler) {
-            $bosGB = [math]::Round($u.Free / 1GB, 1)
-            Write-Host "$($u.Name): - Free Space / Bos Alan: $bosGB GB" -ForegroundColor Yellow
-        }
-        $hedefHarf = (Read-Host "Enter Target Drive Letter / Yedek kaydedilecek hedef surucu harfi (orn: E)").Trim().TrimEnd(":").ToUpper()
-        if ($hedefHarf -and (Test-Path "${hedefHarf}:\")) {
-            if ($imajTip -eq "1") {
-                wbadmin start backup -backupTarget:"${hedefHarf}:" -include:C: -allCritical -quiet
-            } elseif ($imajTip -eq "2") {
-                $kaynakYol = Read-Host "Enter Source Drive or Folder Path / Yedeklenecek surucu veya klasor yolu (orn: D: veya C:\Belgeler)"
-                wbadmin start backup -backupTarget:"${hedefHarf}:" -include:"$kaynakYol" -quiet
-            }
-            Write-Host "Backup completed! / Yedekleme islemi tamamlandi!" -ForegroundColor Green
-        } else {
-            Write-Host "Invalid target drive! / Gecersiz hedef surucu!" -ForegroundColor Red
-        }
-    }
-}
-
-if ($islem -eq "9") {
-    Write-Host ""
-    Write-Host "Installing & Launching Disk Cloning Tool (Hasleo Disk Clone) / Disk klonlama araci kuruluyor ve aciliyor..." -ForegroundColor Cyan
-    winget install --id Hasleo.DiskClone --exact --silent --accept-source-agreements --accept-package-agreements
-    $hdc = "$env:ProgramFiles\Hasleo\Hasleo Disk Clone\bin\DiskClone.exe"
-    if (-not (Test-Path $hdc)) { $hdc = "${env:ProgramFiles(x86)}\Hasleo\Hasleo Disk Clone\bin\DiskClone.exe" }
-    if (Test-Path $hdc) {
-        Start-Process -FilePath $hdc
-        Write-Host "Disk Cloning Tool launched! / Disk klonlama programi acildi!" -ForegroundColor Green
-    } else {
-        Write-Host "Installed! You can launch Hasleo Disk Clone from Start Menu / Kuruldu! Baslat menusunden acabilirsiniz." -ForegroundColor Yellow
-    }
-}
-
-if ($islem -eq "10") {
-    Write-Host ""
-    Write-Host "=== EMERGENCY DATA RECOVERY / ACIL VERI KURTARMA ===" -ForegroundColor Cyan
-    Get-PSDrive -PSProvider FileSystem | Where-Object { $_.Free -gt 0 } | Format-Table Name, Used, Free -AutoSize
-
-    $kaynak = (Read-Host "Source Drive / Veri kurtarilacak disk harfi (orn: C veya F)").Trim().TrimEnd(":").ToUpper()
-    $hedef = (Read-Host "Target USB Drive / Kaydedilecek USB harfi (orn: E)").Trim().TrimEnd(":").ToUpper()
-
-    if ((Test-Path "${kaynak}:\") -and (Test-Path "${hedef}:\")) {
-        $tarih = Get-Date -Format "yyyy-MM-dd_HHmm"
-        $hedefAna = "${hedef}:\Kurtarilan_Veriler_$tarih"
-        New-Item -ItemType Directory -Force -Path $hedefAna | Out-Null
-
-        if (Test-Path "${kaynak}:\Users") {
-            $haricKullanicilar = "Public", "Default", "Default User", "All Users"
-            $kullanicilar = Get-ChildItem "${kaynak}:\Users" -Directory | Where-Object { $_.Name -notin $haricKullanicilar }
-            foreach ($k in $kullanicilar) {
-                $kAd = $k.Name
-                $kYol = $k.FullName
-                Write-Host "Recovering / Kurtariliyor: $kAd..." -ForegroundColor Yellow
-
-                $klasorler = "Desktop", "Documents", "Downloads", "Pictures", "Videos", "Music"
