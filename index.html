@@ -163,23 +163,16 @@ if ($islem -eq "7") {
         Start-Process "usoclient.exe" -ArgumentList "StartDownload" -NoNewWindow
         Start-Process "usoclient.exe" -ArgumentList "StartInstall" -NoNewWindow
 
-        Write-Host "Step 2/2: Downloading & Installing Missing Drivers Silently / Eksik suruculer arka planda sessizce indiriliyor ve kuruluyor..." -ForegroundColor Yellow
-        $tempDir = "C:\SDIO_Temp"
-        New-Item -ItemType Directory -Force -Path $tempDir | Out-Null
-        $zipYol = "$tempDir\sdio.zip"
-        Invoke-WebRequest -Uri "https://delahoy.com" -OutFile $zipYol -UseBasicParsing
-        Expand-Archive -Path $zipYol -DestinationPath $tempDir -Force
-
-        $sdioExe = Get-ChildItem -Path $tempDir -Filter "SDIO_x64*.exe" -Recurse | Select-Object -First 1
-        if (-not $sdioExe) { $sdioExe = Get-ChildItem -Path $tempDir -Filter "SDIO*.exe" -Recurse | Select-Object -First 1 }
-
-        if ($sdioExe) {
-            Write-Host "Fetching indexes & installing drivers in background, please wait... / Surucu indeksleri cekiliyor ve kuruluyor, lutfen bekleyin..." -ForegroundColor Cyan
-            Start-Process -FilePath $sdioExe.FullName -ArgumentList "-license -autoupdate -autoinstall -nostop" -Wait -WindowStyle Hidden
+        Write-Host "Step 2/2: Fetching & Installing Missing Drivers Silently in Background / Eksik suruculer arka planda sessizce kuruluyor..." -ForegroundColor Yellow
+        winget install --id GlennDelahoy.SnappyDriverInstallerOrigin --exact --silent --accept-source-agreements --accept-package-agreements | Out-Null
+        $sdioYol = "$env:LOCALAPPDATA\Microsoft\WinGet\Links\sdio.exe"
+        if (Test-Path $sdioYol) {
+            Write-Host "Downloading driver indexes & installing drivers silently, please wait... / Surucu indeksleri cekiliyor ve suruculer arka planda kuruluyor, lutfen bekleyin..." -ForegroundColor Cyan
+            Start-Process -FilePath $sdioYol -ArgumentList "-license -autoupdate -autoinstall -nostop" -Wait -WindowStyle Hidden
+            winget uninstall --id GlennDelahoy.SnappyDriverInstallerOrigin --exact --silent | Out-Null
         }
-
-        Remove-Item -Path $tempDir -Recurse -Force -ErrorAction SilentlyContinue
-        Write-Host "All missing drivers installed silently & temporary files cleaned! / Tum eksik suruculer arka planda kuruldu ve gecici dosyalar silindi!" -ForegroundColor Green
+        Remove-Item -Path "C:\SDIO_Temp" -Recurse -Force -ErrorAction SilentlyContinue
+        Write-Host "All missing drivers installed silently & tool removed! / Tum eksik suruculer arka planda kuruldu ve arac temizlendi!" -ForegroundColor Green
     }
 }
 
