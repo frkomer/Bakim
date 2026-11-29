@@ -1,5 +1,5 @@
 function Hedef-Klasor-Bul {
-    $usbler = Get-PSDrive -PSProvider FileSystem | Where-Object { $.Root -ne "C:\" -and $.Free -gt 500MB }
+    $usbler = Get-PSDrive -PSProvider FileSystem | Where-Object { $_.Root -ne "C:\" -and $_.Free -gt 500MB }
     foreach ($u in $usbler) {
         $disk = Get-Partition -DriveLetter $u.Name -ErrorAction SilentlyContinue | Get-Disk -ErrorAction SilentlyContinue
         if ($disk -and $disk.BusType -eq "USB") {
@@ -16,7 +16,7 @@ Write-Host "3  - Reset Network & DNS Cache      (Ag ve internet baglanti sorunla
 Write-Host "4  - Backup All Drivers             (Format oncesi tum suruculeri USB/Diske yedekle)" -ForegroundColor Yellow
 Write-Host "5  - Restore All Drivers            (Format sonrasi yedeklenen suruculeri geri yukle)" -ForegroundColor Yellow
 Write-Host "6  - Auto-Install OEM & GPU Drivers (Lenovo/Dell/HP ve ekran karti suruculerini cek ve kur)" -ForegroundColor Yellow
-Write-Host "7  - Fix Unknown Devices (Drivers)  (Aygit Yoneticisi sari unlemli suruculeri bul ve kur)" -ForegroundColor Yellow
+Write-Host "7  - Fix Unknown Devices (Drivers)  (Aygit Yoneticisi sari unlemli suruculeri bul ve kur - WU & SDIO)" -ForegroundColor Yellow
 Write-Host "8  - System / Custom Image Backup   (Tam sistem veya secili surucu/klasor imaji al)" -ForegroundColor Yellow
 Write-Host "9  - Disk Cloning Tool              (Diskten diske klonlama programini kur ve baslat)" -ForegroundColor Yellow
 Write-Host "10 - Emergency Data Recovery        (Acilmayan diskten Masaustu, Belgeler ve Tarayici verisi kurtar)" -ForegroundColor Yellow
@@ -33,7 +33,7 @@ if ($islem -notin @("1", "2", "3", "4", "5", "6", "7", "8", "9", "10")) {
 if ($islem -eq "1") {
     Write-Host ""
     Write-Host "Cleaning temporary files / Gecici sistem dosyalari temizleniyor..." -ForegroundColor Cyan
-    $yollar = @("$env:TEMP\", "C:\Windows\Temp\", "C:\Windows\Prefetch\*")
+    $yollar = @("$env:TEMP\*", "C:\Windows\Temp\*", "C:\Windows\Prefetch\*")
     foreach ($y in $yollar) {
         Remove-Item -Path $y -Recurse -Force -ErrorAction SilentlyContinue
     }
@@ -156,12 +156,15 @@ if ($islem -eq "7") {
             Write-Host "Hardware ID / Donanim Kimligi: $hwId" -ForegroundColor Gray
         }
         Write-Host ""
-        Write-Host "Triggering Windows Update Driver Scan & PnP Install / Windows Update surucu taramasi baslatiliyor..." -ForegroundColor Cyan
+        Write-Host "Step 1/2: Triggering Windows Update Driver Scan / Windows Update surucu taramasi baslatiliyor..." -ForegroundColor Cyan
         pnputil /scan-devices | Out-Null
         Start-Process "usoclient.exe" -ArgumentList "StartScan" -NoNewWindow
         Start-Process "usoclient.exe" -ArgumentList "StartDownload" -NoNewWindow
         Start-Process "usoclient.exe" -ArgumentList "StartInstall" -NoNewWindow
-        Write-Host "Driver scan & update triggered! / Surucu tarama ve yukleme islemi tetiklendi!" -ForegroundColor Green
+
+        Write-Host "Step 2/2: Installing Open-Source Driver Tool (SDIO) for All Peripherals / Tum cevre birimleri ve anakart icin SDIO kuruluyor..." -ForegroundColor Yellow
+        winget install --id GlennDelahoy.SnappyDriverInstallerOrigin --exact --silent --accept-source-agreements --accept-package-agreements
+        Write-Host "Driver scan & SDIO tool ready! / Surucu tarama ve SDIO araci hazir!" -ForegroundColor Green
     }
 }
 
@@ -172,7 +175,7 @@ if ($islem -eq "8") {
     Write-Host "2 - Custom Drive or Folder Backup        / Secili Surucu veya Klasor Yedegi Al" -ForegroundColor Yellow
     $imajTip = Read-Host "Select Backup Type / Yedek Turu Secin (1-2)"
 
-    $usbler = Get-PSDrive -PSProvider FileSystem | Where-Object { $.Root -ne "C:\" -and $.Free -gt 5GB }
+    $usbler = Get-PSDrive -PSProvider FileSystem | Where-Object { $_.Root -ne "C:\" -and $_.Free -gt 5GB }
     if (-not $usbler) {
         Write-Host "ERROR: No target drive with at least 5GB free space found! / HATA: En az 5GB bos alana sahip hedef disk bulunamadi!" -ForegroundColor Red
     } else {
@@ -230,54 +233,3 @@ if ($islem -eq "10") {
                 Write-Host "Recovering / Kurtariliyor: $kAd..." -ForegroundColor Yellow
 
                 foreach ($kl in @("Desktop", "Documents", "Downloads", "Pictures", "Videos", "Music")) {
-                    if (Test-Path "$kYol\$kl") {
-                        robocopy "$kYol\$kl" "$hedefAna\$kAd\$kl" /E /Z /R:1 /W:1 /NP /NFL /NDL | Out-Null
-                    }
-                }
-
-                $chromeYol = "$kYol\AppData\Local\Google\Chrome\User Data\Default"
-                if (Test-Path $chromeYol) {
-                    New-Item -ItemType Directory -Force -Path "$hedefAna\$kAd\Chrome_Profil" | Out-Null
-                    foreach ($d in @("Bookmarks", "Login Data", "Preferences", "History")) {
-                        if (Test-Path "$chromeYol\$d") {
-                            Copy-Item "$chromeYol\$d" "$hedefAna\$kAd\Chrome_Profil" -Force -ErrorAction SilentlyContinue
-                        }
-                    }
-                }
-
-                $edgeYol = "$kYol\AppData\Local\Microsoft\Edge\User Data\Default"
-                if (Test-Path $edgeYol) {
-                    New-Item -ItemType Directory -Force -Path "$hedefAna\$kAd\Edge_Profil" | Out-Null
-                    foreach ($d in @("Bookmarks", "Login Data", "Preferences", "History")) {
-                        if (Test-Path "$edgeYol\$d") {
-                            Copy-Item "$edgeYol\$d" "$hedefAna\$kAd\Edge_Profil" -Force -ErrorAction SilentlyContinue
-                        }
-                    }
-                }
-            }
-        }
-
-        $haric = @("Windows", "Program Files", "Program Files (x86)", "ProgramData", "Users", "PerfLogs", "Recovery", "System Volume Information", "Documents and Settings", "OneDriveTemp", "Intel", "AMD", "NVIDIA", "DriverYedek", "Office", "WindowsISO")
-        $ozelKlasorler = Get-ChildItem "${kaynak}:\" -Directory -ErrorAction SilentlyContinue | Where-Object { $_.Name -notin $haric }
-        foreach ($ok in $ozelKlasorler) {
-            if ($ok.Name -notlike '$*') {
-                $okAd = $ok.Name
-                $okYol = $ok.FullName
-                robocopy "$okYol" "$hedefAna\Ozel_Klasorler\$okAd" /E /Z /R:1 /W:1 /NP /NFL /NDL | Out-Null
-            }
-        }
-
-        $ekstra = Read-Host "Extra folder path? (Enter to skip) / Ekstra klasor yolu? (Yoksa Enter)"
-        if ($ekstra -and (Test-Path $ekstra)) {
-            $ekstraAd = Split-Path $ekstra -Leaf
-            robocopy "$ekstra" "$hedefAna\Ekstra_$ekstraAd" /E /Z /R:1 /W:1 /NP /NFL /NDL | Out-Null
-        }
-
-        Write-Host "COMPLETED / KURTARMA TAMAMLANDI: $hedefAna" -ForegroundColor Green
-    } else {
-        Write-Host "ERROR: Invalid drive! / HATA: Gecersiz surucu!" -ForegroundColor Red
-    }
-}
-
-Write-Host ""
-Read-Host "Press Enter to exit / Cikmak icin Enter'a basin"
