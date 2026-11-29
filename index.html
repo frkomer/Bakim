@@ -24,7 +24,8 @@ Write-Host ""
 
 $islem = Read-Host "Select Option / Islem Secin (1-10)"
 
-if ($islem -notin @("1", "2", "3", "4", "5", "6", "7", "8", "9", "10")) {
+$gecerliSecimler = "1", "2", "3", "4", "5", "6", "7", "8", "9", "10"
+if ($islem -notin $gecerliSecimler) {
     Write-Host "Invalid selection / Gecersiz secim yaptiniz." -ForegroundColor Red
     Read-Host "Press Enter to exit / Cikmak icin Enter'a basin"
     return
@@ -33,7 +34,7 @@ if ($islem -notin @("1", "2", "3", "4", "5", "6", "7", "8", "9", "10")) {
 if ($islem -eq "1") {
     Write-Host ""
     Write-Host "Cleaning temporary files / Gecici sistem dosyalari temizleniyor..." -ForegroundColor Cyan
-    $yollar = @("$env:TEMP\*", "C:\Windows\Temp\*", "C:\Windows\Prefetch\*")
+    $yollar = "$env:TEMP\*", "C:\Windows\Temp\*", "C:\Windows\Prefetch\*"
     foreach ($y in $yollar) {
         Remove-Item -Path $y -Recurse -Force -ErrorAction SilentlyContinue
     }
@@ -226,10 +227,11 @@ if ($islem -eq "10") {
         New-Item -ItemType Directory -Force -Path $hedefAna | Out-Null
 
         if (Test-Path "${kaynak}:\Users") {
-            $kullanicilar = Get-ChildItem "${kaynak}:\Users" -Directory | Where-Object { $_.Name -notin @("Public", "Default", "Default User", "All Users") }
+            $haricKullanicilar = "Public", "Default", "Default User", "All Users"
+            $kullanicilar = Get-ChildItem "${kaynak}:\Users" -Directory | Where-Object { $_.Name -notin $haricKullanicilar }
             foreach ($k in $kullanicilar) {
                 $kAd = $k.Name
                 $kYol = $k.FullName
                 Write-Host "Recovering / Kurtariliyor: $kAd..." -ForegroundColor Yellow
 
-                foreach ($kl in @("Desktop", "Documents", "Downloads", "Pictures", "Videos", "Music")) {
+                $klasorler = "Desktop", "Documents", "Downloads", "Pictures", "Videos", "Music"
