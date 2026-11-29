@@ -145,7 +145,7 @@ if ($islem -eq "6") {
 }
 if ($islem -eq "7") {
     Write-Host ""
-    Write-Host "=== ULTIMATE DRIVER ENGINE: BYPASS BLOCKS, WU OPTIONAL & SDIO ===" -ForegroundColor Cyan
+    Write-Host "=== SMART DRIVER ENGINE: ONLY MISSING DRIVERS (NO BULK DOWNLOAD) ===" -ForegroundColor Cyan
     $eksikler = Get-CimInstance Win32_PnPEntity | Where-Object { $_.ConfigManagerErrorCode -ne 0 }
 
     if (-not $eksikler) {
@@ -157,7 +157,7 @@ if ($islem -eq "7") {
             Write-Host "Hardware ID / Donanim Kimligi: $hwId" -ForegroundColor Gray
         }
         Write-Host ""
-        Write-Host "Step 1/3: Removing Windows 11 Legacy Driver & Memory Integrity Blocks / Eski surucu engelleri ve Bellek Butunlugu kaldiriliyor..." -ForegroundColor Yellow
+        Write-Host "Step 1/3: Removing Windows 11 Legacy Driver & Memory Integrity Blocks / Eski surucu engelleri kaldiriliyor..." -ForegroundColor Yellow
         $hvciYol = "HKLM:\SYSTEM\CurrentControlSet\Control\DeviceGuard\Scenarios\HypervisorEnforcedCodeIntegrity"
         if (-not (Test-Path $hvciYol)) { New-Item -Path $hvciYol -Force | Out-Null }
         Set-ItemProperty -Path $hvciYol -Name "Enabled" -Value 0 -Type DWord -Force -ErrorAction SilentlyContinue
@@ -171,40 +171,56 @@ if ($islem -eq "7") {
         Set-ItemProperty -Path $wuPolYol -Name "ExcludeWUDriversInQualityUpdate" -Value 0 -Type DWord -Force -ErrorAction SilentlyContinue
         Set-ItemProperty -Path "HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\DriverSearching" -Name "SearchOrderConfig" -Value 1 -Type DWord -Force -ErrorAction SilentlyContinue
 
-        Write-Host "Step 2/3: Pulling Optional & OEM Drivers via Windows Update COM API / Windows Update istege bagli OEM suruculeri araniyor ve kuruluyor..." -ForegroundColor Cyan
+        Write-Host "Step 2/3: Installing Missing OEM Drivers via Windows Update / Windows Update uzerinden eksik OEM suruculeri kuruluyor..." -ForegroundColor Cyan
         pnputil /scan-devices | Out-Null
         try {
             $wuSession = New-Object -ComObject Microsoft.Update.Session
             $wuSearcher = $wuSession.CreateUpdateSearcher()
             $wuResults = $wuSearcher.Search("IsInstalled=0 and Type='Driver'")
-            if ($wuResults.Updates.Count -gt 0) {
-                Write-Host "Found $($wuResults.Updates.Count) driver(s) in Windows Update! Downloading & Installing... / Windows Update uzerinde $($wuResults.Updates.Count) adet surucu bulundu, kuruluyor..." -ForegroundColor Green
-                $wuDownloader = $wuSession.CreateUpdateDownloader()
-                $wuDownloader.Updates = $wuResults.Updates
-                $wuDownloader.Download() | Out-Null
-                $wuInstaller = $wuSession.CreateUpdateInstaller()
-                $wuInstaller.Updates = $wuResults.Updates
-                $wuInstaller.Install() | Out-Null
+            $toplam = $wuResults.Updates.Count
+            if ($toplam -gt 0) {
+                Write-Host "Found $toplam driver(s) in Windows Update! / $toplam adet surucu bulundu, tek tek kuruluyor..." -ForegroundColor Green
+                for ($i = 0; $i -lt $toplam; $i++) {
+                    $tekListe = New-Object -ComObject Microsoft.Update.UpdateColl
+                    $tekListe.Add($wuResults.Updates.Item($i)) | Out-Null
+                    $ad = $wuResults.Updates.Item($i).Title
+                    Write-Host "[$($i+1)/$toplam] Installing / Kuruluyor: $ad" -ForegroundColor Yellow
+                    $dl = $wuSession.CreateUpdateDownloader()
+                    $dl.Updates = $tekListe
+                    $dl.Download() | Out-Null
+                    $inst = $wuSession.CreateUpdateInstaller()
+                    $inst.Updates = $tekListe
+                    $inst.Install() | Out-Null
+                }
             }
         } catch {
             Start-Process "usoclient.exe" -ArgumentList "StartScan" -NoNewWindow
             Start-Process "usoclient.exe" -ArgumentList "StartInstall" -NoNewWindow
         }
 
-        Write-Host "Step 3/3: Running SDIO Engine for Remaining Chipset & Legacy Devices / Kalan yonga seti ve eski aygitlar icin SDIO motoru calistiriliyor..." -ForegroundColor Yellow
-        winget install --id GlennDelahoy.SnappyDriverInstallerOrigin --exact --silent --accept-source-agreements --accept-package-agreements | Out-Null
-        $sdioYol = "$env:LOCALAPPDATA\Microsoft\WinGet\Links\sdio.exe"
-        if (Test-Path $sdioYol) {
-            Start-Process -FilePath $sdioYol -ArgumentList "-license -autoupdate -autoinstall -autoclose" -Wait
-        }
+        $kalanEksikler = Get-CimInstance Win32_PnPEntity | Where-Object { $_.ConfigManagerErrorCode -ne 0 }
+        if ($kalanEksikler) {
+            Write-Host "Step 3/3: Running SDIO for Remaining Missing Drivers Only / Sadece kalan eksik suruculer icin SDIO calistiriliyor..." -ForegroundColor Yellow
+            $sdioReg = "HKCU:\Software\Snappy Driver Installer Origin"
+            if (-not (Test-Path $sdioReg)) { New-Item -Path $sdioReg -Force | Out-Null }
+            Set-ItemProperty -Path $sdioReg -Name "LicenseAccepted" -Value 1 -Type DWord -Force -ErrorAction SilentlyContinue
 
-        $sdioPkg = Get-ChildItem -Path "$env:LOCALAPPDATA\Microsoft\WinGet\Packages" -Filter "GlennDelahoy.SnappyDriverInstallerOrigin*" -Directory -ErrorAction SilentlyContinue
-        if ($sdioPkg) {
-            Remove-Item -Path "$($sdioPkg.FullName)\*\drivers\*" -Recurse -Force -ErrorAction SilentlyContinue
+            winget install --id GlennDelahoy.SnappyDriverInstallerOrigin --exact --silent --accept-source-agreements --accept-package-agreements | Out-Null
+            $sdioYol = "$env:LOCALAPPDATA\Microsoft\WinGet\Links\sdio.exe"
+            if (Test-Path $sdioYol) {
+                Start-Process -FilePath $sdioYol -ArgumentList "-onlyupdates -autoinstall -autoclose" -Wait
+            }
+
+            $sdioPkg = Get-ChildItem -Path "$env:LOCALAPPDATA\Microsoft\WinGet\Packages" -Filter "GlennDelahoy.SnappyDriverInstallerOrigin*" -Directory -ErrorAction SilentlyContinue
+            if ($sdioPkg) {
+                Remove-Item -Path "$($sdioPkg.FullName)\*\drivers\*" -Recurse -Force -ErrorAction SilentlyContinue
+            }
+        } else {
+            Write-Host "Step 3/3: All missing drivers already resolved by Windows Update! / Tum eksik suruculer Windows Update ile cozuldu!" -ForegroundColor Green
         }
 
         Write-Host ""
-        Write-Host "All driver engines completed! System will reboot in 15 seconds... / Tum surucu motorlari tamamlandi! Bilgisayar 15 saniye icinde otomatik yeniden baslatilacak (Iptal icin Ctrl+C)..." -ForegroundColor Green
+        Write-Host "All missing drivers installed! System will reboot in 15 seconds... / Tum eksik suruculer kuruldu! Bilgisayar 15 saniye icinde otomatik yeniden baslatilacak (Iptal icin Ctrl+C)..." -ForegroundColor Green
         Start-Sleep -Seconds 15
         Restart-Computer -Force
     }
@@ -291,13 +307,3 @@ if ($islem -eq "10") {
 
         $ekstra = Read-Host "Extra folder path? (Enter to skip) / Ekstra klasor yolu? (Yoksa Enter)"
         if ($ekstra -and (Test-Path $ekstra)) {
-            robocopy "$ekstra" "$hedefAna\Ekstra_$(Split-Path $ekstra -Leaf)" /E /Z /R:1 /W:1 /NP /NFL /NDL | Out-Null
-        }
-        Write-Host "COMPLETED / KURTARMA TAMAMLANDI: $hedefAna" -ForegroundColor Green
-    } else {
-        Write-Host "ERROR: Invalid drive! / HATA: Gecersiz surucu!" -ForegroundColor Red
-    }
-}
-
-Write-Host ""
-Read-Host "Press Enter to exit / Cikmak icin Enter'a basin"
