@@ -1,3 +1,18 @@
+function Winget-Veya-ResmiKur {
+    param([string]$WingetId, [string]$ResmiUrl, [string]$SessizArg, [string]$DosyaAdi)
+    winget install --id $WingetId --exact --silent --accept-source-agreements --accept-package-agreements | Out-Null
+    if ($LASTEXITCODE -ne 0 -and $ResmiUrl) {
+        $hedef = "$env:TEMP\$DosyaAdi"
+        try {
+            Invoke-WebRequest -Uri $ResmiUrl -OutFile $hedef -UseBasicParsing -ErrorAction Stop
+            if (Test-Path $hedef) {
+                Start-Process -FilePath $hedef -ArgumentList $SessizArg -Wait
+                Remove-Item -Path $hedef -Force -ErrorAction SilentlyContinue
+            }
+        } catch {}
+    }
+}
+
 function Hedef-Klasor-Bul {
     $usbler = Get-PSDrive -PSProvider FileSystem | Where-Object { $_.Root -ne "C:\" -and $_.Free -gt 500MB }
     foreach ($u in $usbler) {
@@ -76,16 +91,16 @@ if ($islem -eq "6") {
     $cs = Get-CimInstance Win32_ComputerSystem; $uretici = $cs.Manufacturer; $gpular = Get-CimInstance Win32_VideoController
     Write-Host "`nDetected System / Algilanan Cihaz: $uretici - $($cs.Model)" -ForegroundColor Cyan
     if ($uretici -match "Lenovo") {
-        winget install --id Lenovo.SystemUpdate --exact --silent --accept-source-agreements --accept-package-agreements
+        Winget-Veya-ResmiKur "Lenovo.SystemUpdate" "https://lenovo.com" "/VERYSILENT /NORESTART" "LenovoSU.exe"
         $tvsu = "${env:ProgramFiles(x86)}\Lenovo\System Update\tvsu.exe"
         if (Test-Path $tvsu) { Start-Process -FilePath $tvsu -ArgumentList "/CM -search R -action INSTALL -includerebootpackages 3 -noicon -noreboot" -Wait }
     } elseif ($uretici -match "Dell") {
-        winget install --id Dell.CommandUpdate --exact --silent --accept-source-agreements --accept-package-agreements
+        Winget-Veya-ResmiKur "Dell.CommandUpdate" "" "" ""
         $dcu = "$env:ProgramFiles\Dell\CommandUpdate\dcu-cli.exe"
         if (-not (Test-Path $dcu)) { $dcu = "${env:ProgramFiles(x86)}\Dell\CommandUpdate\dcu-cli.exe" }
         if (Test-Path $dcu) { Start-Process -FilePath $dcu -ArgumentList "/applyUpdates -silent -reboot=disable" -Wait }
     } elseif ($uretici -match "HP|Hewlett") {
-        winget install --id HP.ImageAssistant --exact --silent --accept-source-agreements --accept-package-agreements
+        Winget-Veya-ResmiKur "HP.ImageAssistant" "" "" ""
         $hpia = "$env:ProgramFiles\HP\HP Image Assistant\HPImageAssistant.exe"
         if (-not (Test-Path $hpia)) { $hpia = "${env:ProgramFiles(x86)}\HP\HP Image Assistant\HPImageAssistant.exe" }
         if (Test-Path $hpia) {
@@ -94,9 +109,9 @@ if ($islem -eq "6") {
         }
     } else {
         foreach ($g in $gpular) {
-            if ($g.Name -match "NVIDIA") { winget install --id Nvidia.App --exact --silent --accept-source-agreements --accept-package-agreements }
-            elseif ($g.Name -match "AMD|Radeon") { winget install --id AMD.Adrenalin --exact --silent --accept-source-agreements --accept-package-agreements }
-            elseif ($g.Name -match "Intel") { winget install --id Intel.IntelDriverAndSupportAssistant --exact --silent --accept-source-agreements --accept-package-agreements }
+            if ($g.Name -match "NVIDIA") { Winget-Veya-ResmiKur "Nvidia.App" "" "" "" }
+            elseif ($g.Name -match "AMD|Radeon") { Winget-Veya-ResmiKur "AMD.Adrenalin" "" "" "" }
+            elseif ($g.Name -match "Intel") { Winget-Veya-ResmiKur "Intel.IntelDriverAndSupportAssistant" "https://intel.com" "/quiet /norestart" "IntelDSA.exe" }
         }
     }
     Write-Host "All OEM & GPU drivers fetched and installed! / Tum marka ve ekran karti suruculeri kuruldu!" -ForegroundColor Green
@@ -135,7 +150,7 @@ if ($islem -eq "7") {
             $sdioReg = "HKCU:\Software\Snappy Driver Installer Origin"
             if (-not (Test-Path $sdioReg)) { New-Item -Path $sdioReg -Force | Out-Null }
             Set-ItemProperty -Path $sdioReg -Name "LicenseAccepted" -Value 1 -Type DWord -Force -ErrorAction SilentlyContinue
-            winget install --id GlennDelahoy.SnappyDriverInstallerOrigin --exact --silent --accept-source-agreements --accept-package-agreements | Out-Null
+            Winget-Veya-ResmiKur "GlennDelahoy.SnappyDriverInstallerOrigin" "" "" ""
             $sdioYol = "$env:LOCALAPPDATA\Microsoft\WinGet\Links\sdio.exe"
             if (Test-Path $sdioYol) { Start-Process -FilePath $sdioYol -ArgumentList "-onlyupdates -autoinstall -autoclose" -Wait }
             $sdioPkg = Get-ChildItem -Path "$env:LOCALAPPDATA\Microsoft\WinGet\Packages" -Filter "GlennDelahoy.SnappyDriverInstallerOrigin*" -Directory -ErrorAction SilentlyContinue
@@ -163,10 +178,14 @@ if ($islem -eq "8") {
 }
 
 if ($islem -eq "9") {
-    winget install --id Hasleo.DiskClone --exact --silent --accept-source-agreements --accept-package-agreements
+    Write-Host "`nInstalling & Launching Disk Cloning Tool... / Disk klonlama araci kuruluyor ve aciliyor..." -ForegroundColor Cyan
+    Winget-Veya-ResmiKur "Hasleo.DiskClone" "https://easyuefi.com" "/VERYSILENT /NORESTART" "DiskClone_Free.exe"
     $hdc = "$env:ProgramFiles\Hasleo\Hasleo Disk Clone\bin\DiskClone.exe"
     if (-not (Test-Path $hdc)) { $hdc = "${env:ProgramFiles(x86)}\Hasleo\Hasleo Disk Clone\bin\DiskClone.exe" }
-    if (Test-Path $hdc) { Start-Process -FilePath $hdc; Write-Host "Disk Cloning Tool launched! / Program acildi!" -ForegroundColor Green }
+    if (Test-Path $hdc) {
+        Start-Process -FilePath $hdc
+        Write-Host "Disk Cloning Tool launched! / Disk klonlama programi acildi!" -ForegroundColor Green
+    } else { Write-Host "ERROR: Could not launch Disk Clone! / HATA: Program baslatilamadi!" -ForegroundColor Red }
 }
 
 if ($islem -eq "10") {
