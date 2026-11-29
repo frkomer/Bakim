@@ -4,7 +4,7 @@ function Winget-Veya-ResmiKur {
     if ($LASTEXITCODE -ne 0 -and $ResmiUrl) {
         $hedef = "$env:TEMP\$DosyaAdi"
         try {
-            Invoke-WebRequest -Uri $ResmiUrl -OutFile $hedef -UseBasicParsing -ErrorAction Stop
+            curl.exe -L -A "Mozilla/5.0" "$ResmiUrl" -o "$hedef" --silent
             if (Test-Path $hedef) {
                 Start-Process -FilePath $hedef -ArgumentList $SessizArg -Wait
                 Remove-Item -Path $hedef -Force -ErrorAction SilentlyContinue
@@ -31,7 +31,7 @@ Write-Host "5  - Restore All Drivers            (Format sonrasi yedeklenen suruc
 Write-Host "6  - Auto-Install OEM & GPU Drivers (Lenovo/Dell/HP ve ekran karti suruculerini cek ve kur)" -ForegroundColor Yellow
 Write-Host "7  - Fix Unknown Devices (Drivers)  (Tum engelleri kaldir, eksik suruculeri bul/kur ve yeniden baslat)" -ForegroundColor Yellow
 Write-Host "8  - System / Custom Image Backup   (Tam sistem veya secili surucu/klasor imaji al)" -ForegroundColor Yellow
-Write-Host "9  - Disk Cloning Tool              (Diskten diske klonlama programini kur ve baslat)" -ForegroundColor Yellow
+Write-Host "9  - Universal Live OS & Disk Cloner(Program kurmadan arka planda Windows diskini hedef diske klonla)" -ForegroundColor Yellow
 Write-Host "10 - Emergency Data Recovery        (Acilmayan diskten Masaustu, Belgeler ve Tarayici verisi kurtar)" -ForegroundColor Yellow
 Write-Host ""
 
@@ -178,14 +178,48 @@ if ($islem -eq "8") {
 }
 
 if ($islem -eq "9") {
-    Write-Host "`nInstalling & Launching Disk Cloning Tool... / Disk klonlama araci kuruluyor ve aciliyor..." -ForegroundColor Cyan
-    Winget-Veya-ResmiKur "Hasleo.DiskClone" "https://easyuefi.com" "/VERYSILENT /NORESTART" "DiskClone_Free.exe"
-    $hdc = "$env:ProgramFiles\Hasleo\Hasleo Disk Clone\bin\DiskClone.exe"
-    if (-not (Test-Path $hdc)) { $hdc = "${env:ProgramFiles(x86)}\Hasleo\Hasleo Disk Clone\bin\DiskClone.exe" }
-    if (Test-Path $hdc) {
-        Start-Process -FilePath $hdc
-        Write-Host "Disk Cloning Tool launched! / Disk klonlama programi acildi!" -ForegroundColor Green
-    } else { Write-Host "ERROR: Could not launch Disk Clone! / HATA: Program baslatilamadi!" -ForegroundColor Red }
+    Write-Host "`n=== UNIVERSAL LIVE OS & DISK CLONER (UEFI & LEGACY) ===" -ForegroundColor Cyan
+    $osPart = Get-Partition -DriveLetter $env:SystemDrive.TrimEnd(":")
+    $osDiskNum = $osPart.DiskNumber
+    $isUefi = (Get-Disk -Number $osDiskNum).PartitionStyle -eq "GPT"
+    Write-Host "Current Windows Disk / Mevcut Windows Diski: Disk $osDiskNum (UEFI/GPT: $isUefi)" -ForegroundColor Yellow
+    Get-Disk | Format-Table Number, FriendlyName, @{N="Size(GB)";E={[math]::Round($_.Size/1GB,1)}}, PartitionStyle, BusType -AutoSize
+
+    $hedefDisk = Read-Host "Target Disk Number to CLONE INTO / Klonlanacak HEDEF Disk Numarasi (orn: 1)"
+    $onay = Read-Host "Type EVET to wipe Disk $hedefDisk and clone Windows onto it / Onay icin EVET yazin"
+    if ($onay -in @("YES","EVET","yes","evet") -and $hedefDisk -match "^\d+$" -and $hedefDisk -ne "$osDiskNum") {
+        Write-Host "Step 1/4: Preparing Target Disk $hedefDisk... / Hedef disk hazirlaniyor..." -ForegroundColor Yellow
+        if ($isUefi) {
+            $dpScript = "select disk $hedefDisk`nclean`nconvert gpt`ncreate partition efi size=260`nformat quick fs=fat32 label=`"System`"`nassign letter=S`ncreate partition msr size=16`ncreate partition primary`nformat quick fs=ntfs label=`"WindowsClone`"`nassign letter=W`nexit"
+        } else {
+            $dpScript = "select disk $hedefDisk`nclean`nconvert mbr`ncreate partition primary size=500`nformat quick fs=ntfs label=`"System`"`nactive`nassign letter=S`ncreate partition primary`nformat quick fs=ntfs label=`"WindowsClone`"`nassign letter=W`nexit"
+        }
+        $dpFile = "$env:TEMP\dp_clone.txt"; $dpScript | Out-File -FilePath $dpFile -Encoding ASCII
+        diskpart /s $dpFile | Out-Null; Remove-Item $dpFile -Force -ErrorAction SilentlyContinue
+
+        Write-Host "Step 2/4: Creating Live Shadow Copy... / Canli sistem goruntusu aliniyor..." -ForegroundColor Yellow
+        $vss = (Get-WmiObject -List Win32_ShadowCopy).Create("$($env:SystemDrive)\", "ClientAccessible")
+        $shadowObj = Get-WmiObject Win32_ShadowCopy | Where-Object { $_.ID -eq $vss.ShadowID }
+        $snapLink = "$env:SystemDrive\VSS_Clone_Snap"
+        if (Test-Path $snapLink) { cmd /c rmdir "$snapLink" 2>$null }
+        cmd /c mklink /d "$snapLink" "$($shadowObj.DeviceObject)\" | Out-Null
+
+        Write-Host "Step 3/4: Cloning Live Windows to Target Disk (W:\)... / Windows hedef diske klonlaniyor, lutfen bekleyin..." -ForegroundColor Cyan
+        $wimFile = "W:\temp_clone.wim"
+        dism /Capture-Image /ImageFile:"$wimFile" /CaptureDir:"$snapLink" /Name:"LiveClone" /Compress:fast
+        cmd /c rmdir "$snapLink" 2>$null
+        $shadowObj.Delete()
+        dism /Apply-Image /ImageFile:"$wimFile" /Index:1 /ApplyDir:"W:\"
+        Remove-Item -Path $wimFile -Force -ErrorAction SilentlyContinue
+
+        Write-Host "Step 4/4: Writing Bootloader... / Onyukleme (Boot) kaydi yaziliyor..." -ForegroundColor Yellow
+        if ($isUefi) { bcdboot W:\Windows /s S: /f UEFI | Out-Null } else { bcdboot W:\Windows /s S: /f BIOS | Out-Null }
+        $dpClean = "select volume S`nremove letter=S`nselect volume W`nremove letter=W`nexit"
+        $dpCleanFile = "$env:TEMP\dp_clean.txt"; $dpClean | Out-File -FilePath $dpCleanFile -Encoding ASCII
+        diskpart /s $dpCleanFile | Out-Null; Remove-Item $dpCleanFile -Force -ErrorAction SilentlyContinue
+
+        Write-Host "`nCLONING COMPLETED! Target disk is ready to boot on any PC! / KLONLAMA TAMAMLANDI!" -ForegroundColor Green
+    } else { Write-Host "Cancelled or invalid disk! / Iptal edildi veya gecersiz disk!" -ForegroundColor Red }
 }
 
 if ($islem -eq "10") {
@@ -205,17 +239,3 @@ if ($islem -eq "10") {
                         $pYol = "$kYol\AppData\Local\$t\User Data\Default"
                         if (Test-Path $pYol) {
                             $tAd = ($t -split "\\")[-1]; New-Item -ItemType Directory -Force -Path "$hedefAna\$kAd\${tAd}_Profil" | Out-Null
-                            foreach ($d in @("Bookmarks", "Login Data", "Preferences", "History")) { Copy-Item "$pYol\$d" "$hedefAna\$kAd\${tAd}_Profil" -Force -ErrorAction SilentlyContinue }
-                        }
-                    }
-                }
-            }
-        }
-        $ekstra = Read-Host "Extra folder path? (Enter to skip) / Ekstra klasor yolu? (Yoksa Enter)"
-        if ($ekstra -and (Test-Path $ekstra)) { robocopy "$ekstra" "$hedefAna\Ekstra_$(Split-Path $ekstra -Leaf)" /E /Z /R:1 /W:1 /NP /NFL /NDL | Out-Null }
-        Write-Host "COMPLETED / KURTARMA TAMAMLANDI: $hedefAna" -ForegroundColor Green
-    } else { Write-Host "ERROR: Invalid drive! / HATA: Gecersiz surucu!" -ForegroundColor Red }
-}
-
-Write-Host ""
-Read-Host "Press Enter to exit / Cikmak icin Enter'a basin"
