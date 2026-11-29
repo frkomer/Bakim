@@ -16,7 +16,7 @@ Write-Host "3  - Reset Network & DNS Cache      (Ag ve internet baglanti sorunla
 Write-Host "4  - Backup All Drivers             (Format oncesi tum suruculeri USB/Diske yedekle)" -ForegroundColor Yellow
 Write-Host "5  - Restore All Drivers            (Format sonrasi yedeklenen suruculeri geri yukle)" -ForegroundColor Yellow
 Write-Host "6  - Auto-Install OEM & GPU Drivers (Lenovo/Dell/HP ve ekran karti suruculerini cek ve kur)" -ForegroundColor Yellow
-Write-Host "7  - Fix Unknown Devices (Drivers)  (Aygit Yoneticisi sari unlemli suruculeri bul ve sessizce kur)" -ForegroundColor Yellow
+Write-Host "7  - Fix Unknown Devices (Drivers)  (Aygit Yoneticisi sari unlemli suruculeri kur ve yeniden baslat)" -ForegroundColor Yellow
 Write-Host "8  - System / Custom Image Backup   (Tam sistem veya secili surucu/klasor imaji al)" -ForegroundColor Yellow
 Write-Host "9  - Disk Cloning Tool              (Diskten diske klonlama programini kur ve baslat)" -ForegroundColor Yellow
 Write-Host "10 - Emergency Data Recovery        (Acilmayan diskten Masaustu, Belgeler ve Tarayici verisi kurtar)" -ForegroundColor Yellow
@@ -145,7 +145,7 @@ if ($islem -eq "6") {
 }
 if ($islem -eq "7") {
     Write-Host ""
-    Write-Host "=== SCANNING & INSTALLING MISSING DRIVERS (SILENT PORTABLE) ===" -ForegroundColor Cyan
+    Write-Host "=== SCANNING & INSTALLING MISSING DRIVERS (AUTO REBOOT) ===" -ForegroundColor Cyan
     $eksikler = Get-CimInstance Win32_PnPEntity | Where-Object { $_.ConfigManagerErrorCode -ne 0 }
 
     if (-not $eksikler) {
@@ -163,16 +163,23 @@ if ($islem -eq "7") {
         Start-Process "usoclient.exe" -ArgumentList "StartDownload" -NoNewWindow
         Start-Process "usoclient.exe" -ArgumentList "StartInstall" -NoNewWindow
 
-        Write-Host "Step 2/2: Fetching & Installing Missing Drivers Silently in Background / Eksik suruculer arka planda sessizce kuruluyor..." -ForegroundColor Yellow
+        Write-Host "Step 2/2: Fetching & Installing Missing Drivers / Eksik suruculer cekiliyor ve kuruluyor..." -ForegroundColor Yellow
         winget install --id GlennDelahoy.SnappyDriverInstallerOrigin --exact --silent --accept-source-agreements --accept-package-agreements | Out-Null
         $sdioYol = "$env:LOCALAPPDATA\Microsoft\WinGet\Links\sdio.exe"
         if (Test-Path $sdioYol) {
-            Write-Host "Downloading driver indexes & installing drivers silently, please wait... / Surucu indeksleri cekiliyor ve suruculer arka planda kuruluyor, lutfen bekleyin..." -ForegroundColor Cyan
-            Start-Process -FilePath $sdioYol -ArgumentList "-license -autoupdate -autoinstall -nostop" -Wait -WindowStyle Hidden
-            winget uninstall --id GlennDelahoy.SnappyDriverInstallerOrigin --exact --silent | Out-Null
+            Write-Host "Downloading driver indexes & installing drivers, please wait... / Surucu indeksleri cekiliyor ve suruculer kuruluyor, lutfen bekleyin..." -ForegroundColor Cyan
+            Start-Process -FilePath $sdioYol -ArgumentList "-license -autoupdate -autoinstall -nostop" -Wait
         }
-        Remove-Item -Path "C:\SDIO_Temp" -Recurse -Force -ErrorAction SilentlyContinue
-        Write-Host "All missing drivers installed silently & tool removed! / Tum eksik suruculer arka planda kuruldu ve arac temizlendi!" -ForegroundColor Green
+
+        $sdioPkg = Get-ChildItem -Path "$env:LOCALAPPDATA\Microsoft\WinGet\Packages" -Filter "GlennDelahoy.SnappyDriverInstallerOrigin*" -Directory -ErrorAction SilentlyContinue
+        if ($sdioPkg) {
+            Remove-Item -Path "$($sdioPkg.FullName)\*\drivers\*" -Recurse -Force -ErrorAction SilentlyContinue
+        }
+
+        Write-Host ""
+        Write-Host "All missing drivers installed! System will reboot in 15 seconds... / Tum suruculer kuruldu! Bilgisayar 15 saniye icinde otomatik yeniden baslatilacak (Iptal icin Ctrl+C)..." -ForegroundColor Green
+        Start-Sleep -Seconds 15
+        Restart-Computer -Force
     }
 }
 
