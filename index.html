@@ -16,7 +16,7 @@ Write-Host "3  - Reset Network & DNS Cache      (Ag ve internet baglanti sorunla
 Write-Host "4  - Backup All Drivers             (Format oncesi tum suruculeri USB/Diske yedekle)" -ForegroundColor Yellow
 Write-Host "5  - Restore All Drivers            (Format sonrasi yedeklenen suruculeri geri yukle)" -ForegroundColor Yellow
 Write-Host "6  - Auto-Install OEM & GPU Drivers (Lenovo/Dell/HP ve ekran karti suruculerini cek ve kur)" -ForegroundColor Yellow
-Write-Host "7  - Fix Unknown Devices (Drivers)  (Aygit Yoneticisi sari unlemli suruculeri bul ve kur - WU & SDIO)" -ForegroundColor Yellow
+Write-Host "7  - Fix Unknown Devices (Drivers)  (Aygit Yoneticisi sari unlemli suruculeri bul ve sessizce kur)" -ForegroundColor Yellow
 Write-Host "8  - System / Custom Image Backup   (Tam sistem veya secili surucu/klasor imaji al)" -ForegroundColor Yellow
 Write-Host "9  - Disk Cloning Tool              (Diskten diske klonlama programini kur ve baslat)" -ForegroundColor Yellow
 Write-Host "10 - Emergency Data Recovery        (Acilmayan diskten Masaustu, Belgeler ve Tarayici verisi kurtar)" -ForegroundColor Yellow
@@ -146,7 +146,7 @@ if ($islem -eq "6") {
 
 if ($islem -eq "7") {
     Write-Host ""
-    Write-Host "=== SCANNING UNKNOWN / MISSING DRIVERS ===" -ForegroundColor Cyan
+    Write-Host "=== SCANNING & INSTALLING MISSING DRIVERS (SILENT PORTABLE) ===" -ForegroundColor Cyan
     $eksikler = Get-CimInstance Win32_PnPEntity | Where-Object { $_.ConfigManagerErrorCode -ne 0 }
 
     if (-not $eksikler) {
@@ -164,15 +164,11 @@ if ($islem -eq "7") {
         Start-Process "usoclient.exe" -ArgumentList "StartDownload" -NoNewWindow
         Start-Process "usoclient.exe" -ArgumentList "StartInstall" -NoNewWindow
 
-        Write-Host "Step 2/2: Installing & Launching SDIO for All Peripherals / Tum cevre birimleri icin SDIO kuruluyor ve aciliyor..." -ForegroundColor Yellow
-        winget install --id GlennDelahoy.SnappyDriverInstallerOrigin --exact --silent --accept-source-agreements --accept-package-agreements
-        $sdioYol = "$env:LOCALAPPDATA\Microsoft\WinGet\Links\sdio.exe"
-        if (Test-Path $sdioYol) {
-            Start-Process -FilePath $sdioYol
-            Write-Host "SDIO launched automatically! / SDIO otomatik olarak acildi!" -ForegroundColor Green
-        } else {
-            Write-Host "SDIO installed! Open a new PowerShell window and type 'sdio' / SDIO kuruldu!" -ForegroundColor Green
-        }
-    }
-}
+        Write-Host "Step 2/2: Downloading & Installing Missing Drivers Silently (No Installation Left Behind) / Eksik suruculer arka planda sessizce indiriliyor ve kuruluyor..." -ForegroundColor Yellow
+        $tempDir = "C:\SDIO_Temp"
+        New-Item -ItemType Directory -Force -Path $tempDir | Out-Null
+        $zipYol = "$tempDir\sdio.zip"
+        Invoke-WebRequest -Uri "https://delahoy.com" -OutFile $zipYol -UseBasicParsing
+        Expand-Archive -Path $zipYol -DestinationPath $tempDir -Force
 
+        $sdioExe = Get-ChildItem -Path $tempDir -Filter "SDIO_x64*.exe" -Recurse | Select-Object -First 1
