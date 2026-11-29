@@ -145,7 +145,7 @@ if ($islem -eq "6") {
 }
 if ($islem -eq "7") {
     Write-Host ""
-    Write-Host "=== SCANNING & INSTALLING MISSING DRIVERS (AUTO REBOOT) ===" -ForegroundColor Cyan
+    Write-Host "=== SCANNING & INSTALLING MISSING DRIVERS (100% HANDS-FREE) ===" -ForegroundColor Cyan
     $eksikler = Get-CimInstance Win32_PnPEntity | Where-Object { $_.ConfigManagerErrorCode -ne 0 }
 
     if (-not $eksikler) {
@@ -177,7 +177,7 @@ if ($islem -eq "7") {
         $sdioYol = "$env:LOCALAPPDATA\Microsoft\WinGet\Links\sdio.exe"
         if (Test-Path $sdioYol) {
             Write-Host "Downloading driver indexes & installing drivers, please wait... / Surucu indeksleri cekiliyor ve suruculer kuruluyor, lutfen bekleyin..." -ForegroundColor Cyan
-            Start-Process -FilePath $sdioYol -ArgumentList "-license -autoupdate -autoinstall -nostop" -Wait
+            Start-Process -FilePath $sdioYol -ArgumentList "-license -autoupdate -autoinstall -autoclose" -Wait
         }
 
         $sdioPkg = Get-ChildItem -Path "$env:LOCALAPPDATA\Microsoft\WinGet\Packages" -Filter "GlennDelahoy.SnappyDriverInstallerOrigin*" -Directory -ErrorAction SilentlyContinue
