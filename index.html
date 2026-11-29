@@ -2,9 +2,7 @@ function Hedef-Klasor-Bul {
     $usbler = Get-PSDrive -PSProvider FileSystem | Where-Object { $_.Root -ne "C:\" -and $_.Free -gt 500MB }
     foreach ($u in $usbler) {
         $disk = Get-Partition -DriveLetter $u.Name -ErrorAction SilentlyContinue | Get-Disk -ErrorAction SilentlyContinue
-        if ($disk -and $disk.BusType -eq "USB") {
-            return (Join-Path $u.Root "DriverYedek")
-        }
+        if ($disk -and $disk.BusType -eq "USB") { return (Join-Path $u.Root "DriverYedek") }
     }
     return "C:\DriverYedek"
 }
@@ -23,21 +21,15 @@ Write-Host "10 - Emergency Data Recovery        (Acilmayan diskten Masaustu, Bel
 Write-Host ""
 
 $islem = Read-Host "Select Option / Islem Secin (1-10)"
-
-$gecerliSecimler = "1", "2", "3", "4", "5", "6", "7", "8", "9", "10"
-if ($islem -notin $gecerliSecimler) {
+if ($islem -notin @("1","2","3","4","5","6","7","8","9","10")) {
     Write-Host "Invalid selection / Gecersiz secim yaptiniz." -ForegroundColor Red
     Read-Host "Press Enter to exit / Cikmak icin Enter'a basin"
     return
 }
 
 if ($islem -eq "1") {
-    Write-Host ""
-    Write-Host "Cleaning temporary files / Gecici sistem dosyalari temizleniyor..." -ForegroundColor Cyan
-    $yollar = "$env:TEMP\*", "C:\Windows\Temp\*", "C:\Windows\Prefetch\*"
-    foreach ($y in $yollar) {
-        Remove-Item -Path $y -Recurse -Force -ErrorAction SilentlyContinue
-    }
+    Write-Host "`nCleaning temporary files / Gecici sistem dosyalari temizleniyor..." -ForegroundColor Cyan
+    foreach ($y in @("$env:TEMP\*", "C:\Windows\Temp\*", "C:\Windows\Prefetch\*")) { Remove-Item -Path $y -Recurse -Force -ErrorAction SilentlyContinue }
     Stop-Service -Name wuauserv -Force -ErrorAction SilentlyContinue
     Remove-Item -Path "C:\Windows\SoftwareDistribution\Download\*" -Recurse -Force -ErrorAction SilentlyContinue
     Start-Service -Name wuauserv -ErrorAction SilentlyContinue
@@ -45,83 +37,54 @@ if ($islem -eq "1") {
 }
 
 if ($islem -eq "2") {
-    Write-Host ""
-    Write-Host "Step 1/2: Running DISM RestoreHealth / Sistem imaji onariliyor..." -ForegroundColor Cyan
+    Write-Host "`nStep 1/2: Running DISM RestoreHealth / Sistem imaji onariliyor..." -ForegroundColor Cyan
     DISM /Online /Cleanup-Image /RestoreHealth
-    Write-Host ""
-    Write-Host "Step 2/2: Running SFC Scan / Sistem dosyalari taraniyor..." -ForegroundColor Cyan
+    Write-Host "`nStep 2/2: Running SFC Scan / Sistem dosyalari taraniyor..." -ForegroundColor Cyan
     sfc /scannow
     Write-Host "System repair completed! / Sistem onarimi tamamlandi!" -ForegroundColor Green
 }
 
 if ($islem -eq "3") {
-    Write-Host ""
-    Write-Host "Resetting Network & DNS / Ag ayarlari ve DNS onbellegi sifirlaniyor..." -ForegroundColor Cyan
-    ipconfig /flushdns | Out-Null
-    netsh winsock reset | Out-Null
-    netsh int ip reset | Out-Null
+    Write-Host "`nResetting Network & DNS / Ag ayarlari ve DNS onbellegi sifirlaniyor..." -ForegroundColor Cyan
+    ipconfig /flushdns | Out-Null; netsh winsock reset | Out-Null; netsh int ip reset | Out-Null
     Write-Host "Network reset completed! Restart recommended / Ag sifirlandi! Yeniden baslatmaniz onerilir." -ForegroundColor Green
 }
 
 if ($islem -eq "4") {
-    Write-Host ""
     $yedekYol = Hedef-Klasor-Bul
     New-Item -ItemType Directory -Force -Path $yedekYol | Out-Null
-    Write-Host "Backing up all drivers to: $yedekYol / Tum suruculer yedekleniyor..." -ForegroundColor Cyan
+    Write-Host "`nBacking up all drivers to: $yedekYol / Tum suruculer yedekleniyor..." -ForegroundColor Cyan
     dism /online /export-driver /destination:"$yedekYol"
     Write-Host "Driver backup completed! / Surucu yedekleme tamamlandi: $yedekYol" -ForegroundColor Green
 }
 
 if ($islem -eq "5") {
-    Write-Host ""
     $bulunanYol = $null
-    $suruculer = Get-PSDrive -PSProvider FileSystem | Select-Object -ExpandProperty Root
-    foreach ($drv in $suruculer) {
+    foreach ($drv in (Get-PSDrive -PSProvider FileSystem | Select-Object -ExpandProperty Root)) {
         $aday = Join-Path $drv "DriverYedek"
-        if (Test-Path $aday) {
-            $bulunanYol = $aday
-            break
-        }
+        if (Test-Path $aday) { $bulunanYol = $aday; break }
     }
-    if (-not $bulunanYol) {
-        Write-Host "ERROR: DriverYedek folder not found! / HATA: USB veya disklerde DriverYedek klasoru bulunamadi!" -ForegroundColor Red
-    } else {
-        Write-Host "Restoring drivers from: $bulunanYol / Suruculer geri yukleniyor..." -ForegroundColor Cyan
+    if (-not $bulunanYol) { Write-Host "`nERROR: DriverYedek folder not found! / HATA: DriverYedek klasoru bulunamadi!" -ForegroundColor Red }
+    else {
+        Write-Host "`nRestoring drivers from: $bulunanYol / Suruculer geri yukleniyor..." -ForegroundColor Cyan
         pnputil /add-driver "$bulunanYol\*.inf" /subdirs /install
         Write-Host "Driver restore completed! / Tum suruculer basariyla yuklendi!" -ForegroundColor Green
     }
 }
 
 if ($islem -eq "6") {
-    Write-Host ""
-    $cs = Get-CimInstance Win32_ComputerSystem
-    $uretici = $cs.Manufacturer
-    $model = $cs.Model
-    Write-Host "Detected System / Algilanan Cihaz: $uretici - $model" -ForegroundColor Cyan
-
-    $gpular = Get-CimInstance Win32_VideoController
-    foreach ($g in $gpular) {
-        Write-Host "Detected GPU / Algilanan Ekran Karti: $($g.Name)" -ForegroundColor Yellow
-    }
-    Write-Host ""
-
+    $cs = Get-CimInstance Win32_ComputerSystem; $uretici = $cs.Manufacturer; $gpular = Get-CimInstance Win32_VideoController
+    Write-Host "`nDetected System / Algilanan Cihaz: $uretici - $($cs.Model)" -ForegroundColor Cyan
     if ($uretici -match "Lenovo") {
-        Write-Host "Installing Lenovo System Update & pulling drivers silently / Lenovo suruculeri cekilip kuruluyor..." -ForegroundColor Green
         winget install --id Lenovo.SystemUpdate --exact --silent --accept-source-agreements --accept-package-agreements
         $tvsu = "${env:ProgramFiles(x86)}\Lenovo\System Update\tvsu.exe"
-        if (Test-Path $tvsu) {
-            Start-Process -FilePath $tvsu -ArgumentList "/CM -search R -action INSTALL -includerebootpackages 3 -noicon -noreboot" -Wait
-        }
+        if (Test-Path $tvsu) { Start-Process -FilePath $tvsu -ArgumentList "/CM -search R -action INSTALL -includerebootpackages 3 -noicon -noreboot" -Wait }
     } elseif ($uretici -match "Dell") {
-        Write-Host "Installing Dell Command Update & pulling drivers silently / Dell suruculeri cekilip kuruluyor..." -ForegroundColor Green
         winget install --id Dell.CommandUpdate --exact --silent --accept-source-agreements --accept-package-agreements
         $dcu = "$env:ProgramFiles\Dell\CommandUpdate\dcu-cli.exe"
         if (-not (Test-Path $dcu)) { $dcu = "${env:ProgramFiles(x86)}\Dell\CommandUpdate\dcu-cli.exe" }
-        if (Test-Path $dcu) {
-            Start-Process -FilePath $dcu -ArgumentList "/applyUpdates -silent -reboot=disable" -Wait
-        }
+        if (Test-Path $dcu) { Start-Process -FilePath $dcu -ArgumentList "/applyUpdates -silent -reboot=disable" -Wait }
     } elseif ($uretici -match "HP|Hewlett") {
-        Write-Host "Installing HP Image Assistant & pulling drivers silently / HP suruculeri cekilip kuruluyor..." -ForegroundColor Green
         winget install --id HP.ImageAssistant --exact --silent --accept-source-agreements --accept-package-agreements
         $hpia = "$env:ProgramFiles\HP\HP Image Assistant\HPImageAssistant.exe"
         if (-not (Test-Path $hpia)) { $hpia = "${env:ProgramFiles(x86)}\HP\HP Image Assistant\HPImageAssistant.exe" }
@@ -130,180 +93,110 @@ if ($islem -eq "6") {
             Start-Process -FilePath $hpia -ArgumentList "/Operation:Analyze /Category:All /Selection:All /Action:Install /Silent /ReportFolder:C:\DriverYedek\HP" -Wait
         }
     } else {
-        Write-Host "Custom/Desktop PC detected, pulling direct GPU drivers / Ozel sistem algilandi, GPU suruculeri kuruluyor..." -ForegroundColor Cyan
         foreach ($g in $gpular) {
-            if ($g.Name -match "NVIDIA") {
-                winget install --id Nvidia.App --exact --silent --accept-source-agreements --accept-package-agreements
-            } elseif ($g.Name -match "AMD|Radeon") {
-                winget install --id AMD.Adrenalin --exact --silent --accept-source-agreements --accept-package-agreements
-            } elseif ($g.Name -match "Intel") {
-                winget install --id Intel.IntelDriverAndSupportAssistant --exact --silent --accept-source-agreements --accept-package-agreements
-            }
+            if ($g.Name -match "NVIDIA") { winget install --id Nvidia.App --exact --silent --accept-source-agreements --accept-package-agreements }
+            elseif ($g.Name -match "AMD|Radeon") { winget install --id AMD.Adrenalin --exact --silent --accept-source-agreements --accept-package-agreements }
+            elseif ($g.Name -match "Intel") { winget install --id Intel.IntelDriverAndSupportAssistant --exact --silent --accept-source-agreements --accept-package-agreements }
         }
     }
-    Write-Host "All OEM & GPU drivers fetched and installed! / Tum marka ve ekran karti suruculeri cekilip kuruldu!" -ForegroundColor Green
+    Write-Host "All OEM & GPU drivers fetched and installed! / Tum marka ve ekran karti suruculeri kuruldu!" -ForegroundColor Green
 }
 if ($islem -eq "7") {
-    Write-Host ""
-    Write-Host "=== SMART DRIVER ENGINE: ONLY MISSING DRIVERS (NO BULK DOWNLOAD) ===" -ForegroundColor Cyan
+    Write-Host "`n=== SMART DRIVER ENGINE: ONLY MISSING DRIVERS ===" -ForegroundColor Cyan
     $eksikler = Get-CimInstance Win32_PnPEntity | Where-Object { $_.ConfigManagerErrorCode -ne 0 }
-
-    if (-not $eksikler) {
-        Write-Host "No missing drivers found! / Aygit Yoneticisinde eksik veya sari unlemli surucu yok!" -ForegroundColor Green
-    } else {
-        foreach ($e in $eksikler) {
-            $hwId = if ($e.HardwareID) { $e.HardwareID } else { "Bilinmiyor" }
-            Write-Host "Missing Device / Eksik Aygit: $($e.Name)" -ForegroundColor Yellow
-            Write-Host "Hardware ID / Donanim Kimligi: $hwId" -ForegroundColor Gray
-        }
-        Write-Host ""
-        Write-Host "Step 1/3: Removing Windows 11 Legacy Driver & Memory Integrity Blocks / Eski surucu engelleri kaldiriliyor..." -ForegroundColor Yellow
+    if (-not $eksikler) { Write-Host "No missing drivers found! / Eksik veya sari unlemli surucu yok!" -ForegroundColor Green }
+    else {
+        foreach ($e in $eksikler) { Write-Host "Missing / Eksik: $($e.Name)" -ForegroundColor Yellow }
         $hvciYol = "HKLM:\SYSTEM\CurrentControlSet\Control\DeviceGuard\Scenarios\HypervisorEnforcedCodeIntegrity"
         if (-not (Test-Path $hvciYol)) { New-Item -Path $hvciYol -Force | Out-Null }
         Set-ItemProperty -Path $hvciYol -Name "Enabled" -Value 0 -Type DWord -Force -ErrorAction SilentlyContinue
-
         $ciYol = "HKLM:\SYSTEM\CurrentControlSet\Control\CI\Config"
         if (-not (Test-Path $ciYol)) { New-Item -Path $ciYol -Force | Out-Null }
         Set-ItemProperty -Path $ciYol -Name "VulnerableDriverBlocklistEnable" -Value 0 -Type DWord -Force -ErrorAction SilentlyContinue
-
         $wuPolYol = "HKLM:\SOFTWARE\Policies\Microsoft\Windows\WindowsUpdate"
         if (-not (Test-Path $wuPolYol)) { New-Item -Path $wuPolYol -Force | Out-Null }
         Set-ItemProperty -Path $wuPolYol -Name "ExcludeWUDriversInQualityUpdate" -Value 0 -Type DWord -Force -ErrorAction SilentlyContinue
         Set-ItemProperty -Path "HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\DriverSearching" -Name "SearchOrderConfig" -Value 1 -Type DWord -Force -ErrorAction SilentlyContinue
 
-        Write-Host "Step 2/3: Installing Missing OEM Drivers via Windows Update / Windows Update uzerinden eksik OEM suruculeri kuruluyor..." -ForegroundColor Cyan
         pnputil /scan-devices | Out-Null
         try {
             $wuSession = New-Object -ComObject Microsoft.Update.Session
-            $wuSearcher = $wuSession.CreateUpdateSearcher()
-            $wuResults = $wuSearcher.Search("IsInstalled=0 and Type='Driver'")
+            $wuResults = $wuSession.CreateUpdateSearcher().Search("IsInstalled=0 and Type='Driver'")
             $toplam = $wuResults.Updates.Count
-            if ($toplam -gt 0) {
-                Write-Host "Found $toplam driver(s) in Windows Update! / $toplam adet surucu bulundu, tek tek kuruluyor..." -ForegroundColor Green
-                for ($i = 0; $i -lt $toplam; $i++) {
-                    $tekListe = New-Object -ComObject Microsoft.Update.UpdateColl
-                    $tekListe.Add($wuResults.Updates.Item($i)) | Out-Null
-                    $ad = $wuResults.Updates.Item($i).Title
-                    Write-Host "[$($i+1)/$toplam] Installing / Kuruluyor: $ad" -ForegroundColor Yellow
-                    $dl = $wuSession.CreateUpdateDownloader()
-                    $dl.Updates = $tekListe
-                    $dl.Download() | Out-Null
-                    $inst = $wuSession.CreateUpdateInstaller()
-                    $inst.Updates = $tekListe
-                    $inst.Install() | Out-Null
-                }
+            for ($i = 0; $i -lt $toplam; $i++) {
+                $tekListe = New-Object -ComObject Microsoft.Update.UpdateColl; $tekListe.Add($wuResults.Updates.Item($i)) | Out-Null
+                Write-Host "[$($i+1)/$toplam] Installing / Kuruluyor: $($wuResults.Updates.Item($i).Title)" -ForegroundColor Yellow
+                $dl = $wuSession.CreateUpdateDownloader(); $dl.Updates = $tekListe; $dl.Download() | Out-Null
+                $inst = $wuSession.CreateUpdateInstaller(); $inst.Updates = $tekListe; $inst.Install() | Out-Null
             }
-        } catch {
-            Start-Process "usoclient.exe" -ArgumentList "StartScan" -NoNewWindow
-            Start-Process "usoclient.exe" -ArgumentList "StartInstall" -NoNewWindow
-        }
+        } catch { Start-Process "usoclient.exe" -ArgumentList "StartScan" -NoNewWindow; Start-Process "usoclient.exe" -ArgumentList "StartInstall" -NoNewWindow }
 
-        $kalanEksikler = Get-CimInstance Win32_PnPEntity | Where-Object { $_.ConfigManagerErrorCode -ne 0 }
-        if ($kalanEksikler) {
-            Write-Host "Step 3/3: Running SDIO for Remaining Missing Drivers Only / Sadece kalan eksik suruculer icin SDIO calistiriliyor..." -ForegroundColor Yellow
+        if (Get-CimInstance Win32_PnPEntity | Where-Object { $_.ConfigManagerErrorCode -ne 0 }) {
             $sdioReg = "HKCU:\Software\Snappy Driver Installer Origin"
             if (-not (Test-Path $sdioReg)) { New-Item -Path $sdioReg -Force | Out-Null }
             Set-ItemProperty -Path $sdioReg -Name "LicenseAccepted" -Value 1 -Type DWord -Force -ErrorAction SilentlyContinue
-
             winget install --id GlennDelahoy.SnappyDriverInstallerOrigin --exact --silent --accept-source-agreements --accept-package-agreements | Out-Null
             $sdioYol = "$env:LOCALAPPDATA\Microsoft\WinGet\Links\sdio.exe"
-            if (Test-Path $sdioYol) {
-                Start-Process -FilePath $sdioYol -ArgumentList "-onlyupdates -autoinstall -autoclose" -Wait
-            }
-
+            if (Test-Path $sdioYol) { Start-Process -FilePath $sdioYol -ArgumentList "-onlyupdates -autoinstall -autoclose" -Wait }
             $sdioPkg = Get-ChildItem -Path "$env:LOCALAPPDATA\Microsoft\WinGet\Packages" -Filter "GlennDelahoy.SnappyDriverInstallerOrigin*" -Directory -ErrorAction SilentlyContinue
-            if ($sdioPkg) {
-                Remove-Item -Path "$($sdioPkg.FullName)\*\drivers\*" -Recurse -Force -ErrorAction SilentlyContinue
-            }
-        } else {
-            Write-Host "Step 3/3: All missing drivers already resolved by Windows Update! / Tum eksik suruculer Windows Update ile cozuldu!" -ForegroundColor Green
+            if ($sdioPkg) { Remove-Item -Path "$($sdioPkg.FullName)\*\drivers\*" -Recurse -Force -ErrorAction SilentlyContinue }
         }
-
-        Write-Host ""
-        Write-Host "All missing drivers installed! System will reboot in 15 seconds... / Tum eksik suruculer kuruldu! Bilgisayar 15 saniye icinde otomatik yeniden baslatilacak (Iptal icin Ctrl+C)..." -ForegroundColor Green
-        Start-Sleep -Seconds 15
-        Restart-Computer -Force
+        Write-Host "`nAll missing drivers installed! Rebooting in 15s... / Tum suruculer kuruldu! 15 saniye icinde yeniden baslatilacak..." -ForegroundColor Green
+        Start-Sleep -Seconds 15; Restart-Computer -Force
     }
 }
 
 if ($islem -eq "8") {
-    Write-Host ""
-    Write-Host "=== SYSTEM / CUSTOM IMAGE BACKUP (WBADMIN) ===" -ForegroundColor Cyan
-    Write-Host "1 - Full System Image Backup (C: + Boot) / Tam Sistem Imaji" -ForegroundColor Yellow
-    Write-Host "2 - Custom Drive or Folder Backup / Secili Surucu veya Klasor" -ForegroundColor Yellow
+    Write-Host "`n1 - Full System Image Backup (C: + Boot) / Tam Sistem Imaji`n2 - Custom Drive or Folder Backup / Secili Surucu veya Klasor" -ForegroundColor Yellow
     $imajTip = Read-Host "Select Backup Type / Secim (1-2)"
-
     $usbler = Get-PSDrive -PSProvider FileSystem | Where-Object { $_.Root -ne "C:\" -and $_.Free -gt 5GB }
-    if (-not $usbler) {
-        Write-Host "ERROR: No target drive found! / HATA: Hedef disk yok!" -ForegroundColor Red
-    } else {
-        foreach ($u in $usbler) {
-            $bosGB = [math]::Round($u.Free / 1GB, 1)
-            Write-Host "$($u.Name): - Free Space / Bos Alan: $bosGB GB" -ForegroundColor Yellow
-        }
+    if (-not $usbler) { Write-Host "ERROR: No target drive found! / HATA: Hedef disk yok!" -ForegroundColor Red }
+    else {
+        foreach ($u in $usbler) { Write-Host "$($u.Name): - Free / Bos: $([math]::Round($u.Free / 1GB, 1)) GB" -ForegroundColor Yellow }
         $hedefHarf = (Read-Host "Target Drive Letter / Hedef surucu (orn: E)").Trim().TrimEnd(":").ToUpper()
         if ($hedefHarf -and (Test-Path "${hedefHarf}:\")) {
-            if ($imajTip -eq "1") {
-                wbadmin start backup -backupTarget:"${hedefHarf}:" -include:C: -allCritical -quiet
-            } elseif ($imajTip -eq "2") {
-                $kaynakYol = Read-Host "Source Path / Kaynak yol (orn: D: veya C:\Belgeler)"
-                wbadmin start backup -backupTarget:"${hedefHarf}:" -include:"$kaynakYol" -quiet
-            }
+            if ($imajTip -eq "1") { wbadmin start backup -backupTarget:"${hedefHarf}:" -include:C: -allCritical -quiet }
+            elseif ($imajTip -eq "2") { $kaynakYol = Read-Host "Source Path / Kaynak yol"; wbadmin start backup -backupTarget:"${hedefHarf}:" -include:"$kaynakYol" -quiet }
             Write-Host "Backup completed! / Yedekleme tamamlandi!" -ForegroundColor Green
-        } else {
-            Write-Host "Invalid target drive! / Gecersiz hedef surucu!" -ForegroundColor Red
         }
     }
 }
 
 if ($islem -eq "9") {
-    Write-Host ""
-    Write-Host "Installing & Launching Disk Cloning Tool... / Disk klonlama araci aciliyor..." -ForegroundColor Cyan
     winget install --id Hasleo.DiskClone --exact --silent --accept-source-agreements --accept-package-agreements
     $hdc = "$env:ProgramFiles\Hasleo\Hasleo Disk Clone\bin\DiskClone.exe"
     if (-not (Test-Path $hdc)) { $hdc = "${env:ProgramFiles(x86)}\Hasleo\Hasleo Disk Clone\bin\DiskClone.exe" }
-    if (Test-Path $hdc) {
-        Start-Process -FilePath $hdc
-        Write-Host "Disk Cloning Tool launched! / Program acildi!" -ForegroundColor Green
-    } else {
-        Write-Host "Installed! Launch from Start Menu / Baslat menusunden acabilirsiniz." -ForegroundColor Yellow
-    }
+    if (Test-Path $hdc) { Start-Process -FilePath $hdc; Write-Host "Disk Cloning Tool launched! / Program acildi!" -ForegroundColor Green }
 }
 
 if ($islem -eq "10") {
-    Write-Host ""
-    Write-Host "=== EMERGENCY DATA RECOVERY / ACIL VERI KURTARMA ===" -ForegroundColor Cyan
     Get-PSDrive -PSProvider FileSystem | Where-Object { $_.Free -gt 0 } | Format-Table Name, Used, Free -AutoSize
-
-    $kaynak = (Read-Host "Source Drive / Veri kurtarilacak disk (orn: C veya F)").Trim().TrimEnd(":").ToUpper()
+    $kaynak = (Read-Host "Source Drive / Veri kurtarilacak disk (orn: C)").Trim().TrimEnd(":").ToUpper()
     $hedef = (Read-Host "Target USB / Kaydedilecek USB (orn: E)").Trim().TrimEnd(":").ToUpper()
-
     if ((Test-Path "${kaynak}:\") -and (Test-Path "${hedef}:\")) {
         $hedefAna = "${hedef}:\Kurtarilan_Veriler_$(Get-Date -Format 'yyyy-MM-dd_HHmm')"
         New-Item -ItemType Directory -Force -Path $hedefAna | Out-Null
-
         if (Test-Path "${kaynak}:\Users") {
             Get-ChildItem "${kaynak}:\Users" -Directory | ForEach-Object {
                 $kAd = $_.Name
                 if ($kAd -notin @("Public", "Default", "Default User", "All Users")) {
                     $kYol = $_.FullName
-                    Write-Host "Recovering / Kurtariliyor: $kAd..." -ForegroundColor Yellow
-                    foreach ($kl in @("Desktop", "Documents", "Downloads", "Pictures", "Videos", "Music")) {
-                        robocopy "$kYol\$kl" "$hedefAna\$kAd\$kl" /E /Z /R:1 /W:1 /NP /NFL /NDL | Out-Null
-                    }
+                    foreach ($kl in @("Desktop", "Documents", "Downloads", "Pictures", "Videos", "Music")) { robocopy "$kYol\$kl" "$hedefAna\$kAd\$kl" /E /Z /R:1 /W:1 /NP /NFL /NDL | Out-Null }
                     foreach ($t in @("Google\Chrome", "Microsoft\Edge")) {
                         $pYol = "$kYol\AppData\Local\$t\User Data\Default"
                         if (Test-Path $pYol) {
-                            $tAd = ($t -split "\\")[-1]
-                            New-Item -ItemType Directory -Force -Path "$hedefAna\$kAd\${tAd}_Profil" | Out-Null
-                            foreach ($d in @("Bookmarks", "Login Data", "Preferences", "History")) {
-                                Copy-Item "$pYol\$d" "$hedefAna\$kAd\${tAd}_Profil" -Force -ErrorAction SilentlyContinue
-                            }
+                            $tAd = ($t -split "\\")[-1]; New-Item -ItemType Directory -Force -Path "$hedefAna\$kAd\${tAd}_Profil" | Out-Null
+                            foreach ($d in @("Bookmarks", "Login Data", "Preferences", "History")) { Copy-Item "$pYol\$d" "$hedefAna\$kAd\${tAd}_Profil" -Force -ErrorAction SilentlyContinue }
                         }
                     }
                 }
             }
         }
-
         $ekstra = Read-Host "Extra folder path? (Enter to skip) / Ekstra klasor yolu? (Yoksa Enter)"
-        if ($ekstra -and (Test-Path $ekstra)) {
+        if ($ekstra -and (Test-Path $ekstra)) { robocopy "$ekstra" "$hedefAna\Ekstra_$(Split-Path $ekstra -Leaf)" /E /Z /R:1 /W:1 /NP /NFL /NDL | Out-Null }
+        Write-Host "COMPLETED / KURTARMA TAMAMLANDI: $hedefAna" -ForegroundColor Green
+    } else { Write-Host "ERROR: Invalid drive! / HATA: Gecersiz surucu!" -ForegroundColor Red }
+}
+
+Write-Host ""
+Read-Host "Press Enter to exit / Cikmak icin Enter'a basin"
