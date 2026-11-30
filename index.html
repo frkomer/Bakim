@@ -193,4 +193,6 @@ if ($islem -eq "11") {
 }
 
 if ($islem -eq "12") {
-    Remove-Item "$env:APPDATA\Microsoft\Windows\PowerShell\PSReadLine\*" -Force -ErrorAction SilentlyContinue; Clear-History -ErrorAction SilentlyContinue
+    Remove-Item "$env:APPDATA\Microsoft\Windows\PowerShell\PSReadLine\*" -Force -ErrorAction SilentlyContinue
+    Clear-History -ErrorAction SilentlyContinue
+    Write-Host "History cleared! / Gecmis silindi!" -ForegroundColor Green
