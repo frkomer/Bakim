@@ -4,7 +4,7 @@ function Yesil-Cubuk {
     if ($Yuzde -lt 0) { $Yuzde = 0 }
     $dolu = [math]::Floor($Yuzde / 4)
     $bos = 25 - $dolu
-    $bar = ("#" * $dolu) + ("-" * $bos)
+    $bar = (([string][char]0x2588) * $dolu) + (([string][char]0x2591) * $bos)
     Write-Host -NoNewline "`r$Etiket [$bar] %$Yuzde   " -ForegroundColor Green
 }
 
@@ -124,9 +124,6 @@ if ($islem -eq "7") {
             $sdioPkg = Get-ChildItem -Path "$env:LOCALAPPDATA\Microsoft\WinGet\Packages" -Filter "GlennDelahoy.SnappyDriverInstallerOrigin*" -Directory -ErrorAction SilentlyContinue
             if ($sdioPkg) { Remove-Item -Path "$($sdioPkg.FullName)\*\drivers\*" -Recurse -Force -ErrorAction SilentlyContinue }
         }
-        Write-Host "Rebooting in 15s... / Tum suruculer kuruldu, 15 saniye icinde yeniden baslatilacak..." -ForegroundColor Green; Start-Sleep -Seconds 15; Restart-Computer -Force
-    }
-}
 if ($islem -eq "8") {
     $imajTip = Read-Host "1 - Full System Image (Tam Sistem Imaji) | 2 - Custom Folder/Drive (Secili Klasor/Surucu)"
     $hedefHarf = (Read-Host "Target Drive Letter / Hedef surucu (orn: E)").Trim().TrimEnd(":").ToUpper()
