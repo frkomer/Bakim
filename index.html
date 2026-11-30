@@ -39,7 +39,7 @@ Write-Host "6  - Auto-Install OEM & GPU Drivers (Marka ve ekran karti suruculeri
 Write-Host "7  - Fix Unknown Devices (Drivers)  (Tum engelleri kaldir, eksik suruculeri kur)" -ForegroundColor Yellow
 Write-Host "8  - System / Custom Image Backup   (Tam sistem veya secili klasor imaji al)" -ForegroundColor Yellow
 Write-Host "9  - OS-Only Live Cloner (C:)       (Program kurmadan sadece Windows C: diskini klonla)" -ForegroundColor Yellow
-Write-Host "10 - Full Disk Cloner (Macrium 8)   (Otomatik kur, C+D klonla ve kapatinca sil)" -ForegroundColor Yellow
+Write-Host "10 - Full Disk Cloner (Macrium 8)   (Otomatik kur, disk onayi al, C+D klonla ve sil)" -ForegroundColor Yellow
 Write-Host "11 - Emergency Data Recovery        (Acilmayan diskten Masaustu, Belgeler, Tarayici kurtar)" -ForegroundColor Yellow
 Write-Host "12 - Clear PS History & Exit        (PowerShell komut gecmisini kalici sil ve cik)" -ForegroundColor Magenta
 
@@ -156,24 +156,44 @@ if ($islem -eq "9") {
         Write-Host "C: CLONING COMPLETED! / C: KLONLAMA TAMAMLANDI!" -ForegroundColor Green
     }
 }
-# --- 2A PARCA SONU ---
+# --- 2. PARCA SONU ---
 if ($islem -eq "10") {
     $macExe = "$env:ProgramFiles\Macrium\Reflect\Reflect.exe"
     if (-not (Test-Path $macExe)) {
         $macUrl = "https://" + "github" + ".com/frkomer/Bakim/releases/download/v1.0/reflect_setup_free_x64.exe"
-        $macSetup = "$env:TEMP\reflect_setup_free_x64.exe"; Remove-Item $macSetup -Force -ErrorAction SilentlyContinue
+        $macSetup = "$env:TEMP\reflect_setup_free_x64.exe"; $macDir = "$env:TEMP\MacMSI"
+        Remove-Item $macSetup, $macDir -Recurse -Force -ErrorAction SilentlyContinue
         $dlProc = Start-Process "curl.exe" -ArgumentList "-L `"$macUrl`" -o `"$macSetup`" --silent" -PassThru
         while (-not $dlProc.HasExited) { $b = if (Test-Path $macSetup) { (Get-Item $macSetup).Length } else { 0 }; Yesil-Cubuk "[1/2] Downloading / Indiriliyor" ([math]::Round(($b / 186000000) * 100)); Start-Sleep -Milliseconds 400 }
         Yesil-Cubuk "[1/2] Downloading / Indiriliyor" 100; Write-Host ""
         if ((Test-Path $macSetup) -and (Get-Item $macSetup).Length -gt 5000000) {
-            $instProc = Start-Process -FilePath $macSetup -ArgumentList "/passive /norestart" -PassThru
-            $p = 5; while (-not $instProc.HasExited) { Yesil-Cubuk "[2/2] Auto Installing / Otomatik Kuruluyor" $p; if ($p -lt 95) { $p += 3 }; Start-Sleep -Milliseconds 700 }
-            Yesil-Cubuk "[2/2] Auto Installing / Otomatik Kuruluyor" 100; Write-Host ""; Remove-Item -Path $macSetup -Force -ErrorAction SilentlyContinue
+            New-Item -ItemType Directory -Force -Path $macDir | Out-Null
+            Start-Process -FilePath $macSetup -ArgumentList "/s /x /b`"$macDir`" /v`"/qn`"" -Wait
+            $msi = Get-ChildItem -Path $macDir -Filter "*.msi" -Recurse -ErrorAction SilentlyContinue | Select-Object -First 1
+            if ($msi) {
+                $instProc = Start-Process "msiexec.exe" -ArgumentList "/i `"$($msi.FullName)`" /qn /norestart REBOOT=ReallySuppress" -PassThru
+                $p = 5; while (-not $instProc.HasExited) { Yesil-Cubuk "[2/2] Auto Installing / Otomatik Kuruluyor" $p; if ($p -lt 95) { $p += 3 }; Start-Sleep -Milliseconds 700 }
+                Yesil-Cubuk "[2/2] Auto Installing / Otomatik Kuruluyor" 100; Write-Host ""
+            } else {
+                Write-Host "[2/2] Complete setup wizard... / Acilan kurulum penceresini tamamlayin..." -ForegroundColor Cyan
+                Start-Process -FilePath $macSetup -Wait
+            }
+            Remove-Item -Path $macSetup, $macDir -Recurse -Force -ErrorAction SilentlyContinue
         }
     }
     if (Test-Path $macExe) {
-        Write-Host "Macrium Reflect launching; will auto-remove when closed! / Klonlamayi bitirip kapatinca otomatik silinecek!" -ForegroundColor Green
-        Start-Process -FilePath $macExe -Wait
+        $kaynakDisk = Get-Disk -Number ((Get-Partition -DriveLetter $env:SystemDrive.TrimEnd(":")).DiskNumber)
+        Write-Host "`n--- AVAILABLE DISKS / MEVCUT DISKLER ---" -ForegroundColor Cyan
+        Get-Disk | Format-Table Number, FriendlyName, @{N="GB";E={[math]::Round($_.Size/1GB,1)}}, PartitionStyle, BusType -AutoSize
+        Write-Host "Source OS Disk / Kaynak Sistem Diski: Disk $($kaynakDisk.Number) ($($kaynakDisk.FriendlyName))" -ForegroundColor Yellow
+        $hedefNo = Read-Host "Target Disk Number / Hedef Disk Numarasi (orn: 1)"
+        if ($hedefNo -match "^\d+$" -and $hedefNo -ne "$($kaynakDisk.Number)") {
+            $hedefDisk = Get-Disk -Number ([int]$hedefNo) -ErrorAction SilentlyContinue
+            if ($hedefDisk -and (Read-Host "ALL DATA ON DISK $hedefNo ($($hedefDisk.FriendlyName)) WILL BE ERASED! Type EVET / TUM VERILER SILINECEK! EVET yazin") -in @("YES","EVET","yes","evet")) {
+                Write-Host "Macrium Reflect launching; will auto-remove when closed! / Klonlamayi bitirip kapatinca otomatik silinecek!" -ForegroundColor Green
+                Start-Process -FilePath $macExe -Wait
+            }
+        }
         $unins = Get-ItemProperty "HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\*" -ErrorAction SilentlyContinue | Where-Object { $_.DisplayName -match "Macrium Reflect" }
         if ($unins -and $unins.PSChildName -match "^\{") { Start-Process "msiexec.exe" -ArgumentList "/x $($unins.PSChildName) /qn /norestart" -Wait }
         Remove-Item -Path "$env:ProgramFiles\Macrium" -Recurse -Force -ErrorAction SilentlyContinue
@@ -204,4 +224,4 @@ if ($islem -eq "11") {
 if ($islem -eq "12") { Remove-Item "$env:APPDATA\Microsoft\Windows\PowerShell\PSReadLine\*" -Force -ErrorAction SilentlyContinue; Clear-History -ErrorAction SilentlyContinue; Write-Host "History cleared! / Gecmis silindi!" -ForegroundColor Green; Start-Sleep -Seconds 1; [Environment]::Exit(0) }
 
 Read-Host "`nPress Enter to exit / Cikmak icin Enter'a basin"
-# --- 2B PARCA SONU ---
+# --- 3. PARCA SONU ---
