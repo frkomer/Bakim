@@ -2,8 +2,7 @@ function Yesil-Cubuk {
     param([string]$Etiket, [int]$Yuzde)
     if ($Yuzde -gt 100) { $Yuzde = 100 }
     if ($Yuzde -lt 0) { $Yuzde = 0 }
-    $dolu = [math]::Floor($Yuzde / 4)
-    $bos = 25 - $dolu
+    $dolu = [math]::Floor($Yuzde / 4); $bos = 25 - $dolu
     $bar = (([string][char]0x2588) * $dolu) + (([string][char]0x2591) * $bos)
     Write-Host -NoNewline "`r$Etiket [$bar] %$Yuzde   " -ForegroundColor Green
 }
@@ -40,7 +39,7 @@ Write-Host "6  - Auto-Install OEM & GPU Drivers (Marka ve ekran karti suruculeri
 Write-Host "7  - Fix Unknown Devices (Drivers)  (Tum engelleri kaldir, eksik suruculeri kur)" -ForegroundColor Yellow
 Write-Host "8  - System / Custom Image Backup   (Tam sistem veya secili klasor imaji al)" -ForegroundColor Yellow
 Write-Host "9  - OS-Only Live Cloner (C:)       (Program kurmadan sadece Windows C: diskini klonla)" -ForegroundColor Yellow
-Write-Host "10 - Full Disk Cloner (Macrium 8)   (Sessiz kur, disk onayi al, C+D klonla ve sil)" -ForegroundColor Yellow
+Write-Host "10 - Full Disk Cloner (Macrium 8)   (Tum diski C+D klonla ve is bitince araci otomatik sil)" -ForegroundColor Yellow
 Write-Host "11 - Emergency Data Recovery        (Acilmayan diskten Masaustu, Belgeler, Tarayici kurtar)" -ForegroundColor Yellow
 Write-Host "12 - Clear PS History & Exit        (PowerShell komut gecmisini kalici sil ve cik)" -ForegroundColor Magenta
 
@@ -56,7 +55,6 @@ if ($islem -eq "1") {
 }
 
 if ($islem -eq "2") { DISM /Online /Cleanup-Image /RestoreHealth; sfc /scannow; Write-Host "System repair completed! / Sistem onarimi tamamlandi!" -ForegroundColor Green }
-
 if ($islem -eq "3") { ipconfig /flushdns | Out-Null; netsh winsock reset | Out-Null; netsh int ip reset | Out-Null; Write-Host "Network reset completed! / Ag sifirlandi!" -ForegroundColor Green }
 
 if ($islem -eq "4") {
@@ -70,7 +68,7 @@ if ($islem -eq "5") {
     if ($bulunanYol) { pnputil /add-driver "$bulunanYol\*.inf" /subdirs /install; Write-Host "Driver restore completed! / Tum suruculer yuklendi!" -ForegroundColor Green }
     else { Write-Host "ERROR: DriverYedek not found! / HATA: DriverYedek klasoru bulunamadi!" -ForegroundColor Red }
 }
-# --- 1. PARCA SONU ---
+
 if ($islem -eq "6") {
     $cs = Get-CimInstance Win32_ComputerSystem; $uretici = $cs.Manufacturer; $gpular = Get-CimInstance Win32_VideoController
     if ($uretici -match "Lenovo") {
@@ -124,10 +122,6 @@ if ($islem -eq "7") {
             $sdioPkg = Get-ChildItem -Path "$env:LOCALAPPDATA\Microsoft\WinGet\Packages" -Filter "GlennDelahoy.SnappyDriverInstallerOrigin*" -Directory -ErrorAction SilentlyContinue
             if ($sdioPkg) { Remove-Item -Path "$($sdioPkg.FullName)\*\drivers\*" -Recurse -Force -ErrorAction SilentlyContinue }
         }
-        Write-Host "Rebooting in 15s... / Tum suruculer kuruldu, 15 saniye icinde yeniden baslatilacak..." -ForegroundColor Green; Start-Sleep -Seconds 15; Restart-Computer -Force
-    }
-}
-
 if ($islem -eq "8") {
     $imajTip = Read-Host "1 - Full System Image (Tam Sistem Imaji) | 2 - Custom Folder/Drive (Secili Klasor/Surucu)"
     $hedefHarf = (Read-Host "Target Drive Letter / Hedef surucu (orn: E)").Trim().TrimEnd(":").ToUpper()
@@ -158,4 +152,51 @@ if ($islem -eq "9") {
         Write-Host "C: CLONING COMPLETED! / C: KLONLAMA TAMAMLANDI!" -ForegroundColor Green
     }
 }
+
+if ($islem -eq "10") {
+    $macExe = "$env:ProgramFiles\Macrium\Reflect\Reflect.exe"
+    if (-not (Test-Path $macExe)) {
+        $macUrl = "https://" + "github" + ".com/frkomer/Bakim/releases/download/v1.0/reflect_setup_free_x64.exe"
+        $macSetup = "$env:TEMP\reflect_setup_free_x64.exe"; Remove-Item $macSetup -Force -ErrorAction SilentlyContinue
+        $dlProc = Start-Process "curl.exe" -ArgumentList "-L `"$macUrl`" -o `"$macSetup`" --silent" -PassThru
+        while (-not $dlProc.HasExited) { $b = if (Test-Path $macSetup) { (Get-Item $macSetup).Length } else { 0 }; Yesil-Cubuk "[1/2] Downloading / Indiriliyor" ([math]::Round(($b / 186000000) * 100)); Start-Sleep -Milliseconds 400 }
+        Yesil-Cubuk "[1/2] Downloading / Indiriliyor" 100; Write-Host ""
+        if ((Test-Path $macSetup) -and (Get-Item $macSetup).Length -gt 5000000) {
+            Write-Host "[2/2] Complete setup wizard... / Acilan kurulum penceresini tamamlayin..." -ForegroundColor Cyan
+            Start-Process -FilePath $macSetup -Wait; Remove-Item -Path $macSetup -Force -ErrorAction SilentlyContinue
+        }
+    }
+    if (Test-Path $macExe) {
+        Write-Host "Macrium Reflect launching; will auto-remove when closed! / Klonlamayi bitirip kapatinca otomatik silinecek!" -ForegroundColor Green
+        Start-Process -FilePath $macExe -Wait
+        $unins = Get-ItemProperty "HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\*" -ErrorAction SilentlyContinue | Where-Object { $_.DisplayName -match "Macrium Reflect" }
+        if ($unins -and $unins.PSChildName -match "^\{") { Start-Process "msiexec.exe" -ArgumentList "/x $($unins.PSChildName) /qn /norestart" -Wait }
+        Remove-Item -Path "$env:ProgramFiles\Macrium" -Recurse -Force -ErrorAction SilentlyContinue
+        Write-Host "Cleanup finished! / Temizlik tamamlandi!" -ForegroundColor Green
+    } else { Write-Host "`nERROR: Macrium could not launch! / HATA: Baslatilamadi!" -ForegroundColor Red }
+}
+
+if ($islem -eq "11") {
+    Get-PSDrive -PSProvider FileSystem | Where-Object { $_.Free -gt 0 } | Format-Table Name, Used, Free -AutoSize
+    $kaynak = (Read-Host "Source Drive / Kurtarilacak disk (orn: C)").Trim().TrimEnd(":").ToUpper(); $hedef = (Read-Host "Target USB / Hedef USB (orn: E)").Trim().TrimEnd(":").ToUpper()
+    if ((Test-Path "${kaynak}:\") -and (Test-Path "${hedef}:\")) {
+        $hedefAna = "${hedef}:\Kurtarilan_$(Get-Date -Format 'yyyy-MM-dd_HHmm')"; New-Item -ItemType Directory -Force -Path $hedefAna | Out-Null
+        if (Test-Path "${kaynak}:\Users") {
+            Get-ChildItem "${kaynak}:\Users" -Directory | Where-Object { $_.Name -notin @("Public","Default","Default User","All Users") } | ForEach-Object {
+                $kYol = $_.FullName; $kAd = $_.Name
+                foreach ($kl in @("Desktop","Documents","Downloads","Pictures","Videos","Music")) { robocopy "$kYol\$kl" "$hedefAna\$kAd\$kl" /E /Z /R:1 /W:1 /NP /NFL /NDL | Out-Null }
+                foreach ($t in @("Google\Chrome","Microsoft\Edge")) {
+                    $pYol = "$kYol\AppData\Local\$t\User Data\Default"
+                    if (Test-Path $pYol) { $tAd = ($t -split "\\")[-1]; New-Item -ItemType Directory -Force -Path "$hedefAna\$kAd\${tAd}_Profil" | Out-Null; foreach ($d in @("Bookmarks","Login Data","Preferences","History")) { Copy-Item "$pYol\$d" "$hedefAna\$kAd\${tAd}_Profil" -Force -ErrorAction SilentlyContinue } }
+                }
+            }
+        }
+        $ekstra = Read-Host "Extra folder? (Enter to skip) / Ekstra klasor? (Yoksa Enter)"; if ($ekstra -and (Test-Path $ekstra)) { robocopy "$ekstra" "$hedefAna\Ekstra_$(Split-Path $ekstra -Leaf)" /E /Z /R:1 /W:1 /NP /NFL /NDL | Out-Null }
+        Write-Host "COMPLETED / KURTARMA TAMAMLANDI: $hedefAna" -ForegroundColor Green
+    }
+}
+
+if ($islem -eq "12") { Remove-Item "$env:APPDATA\Microsoft\Windows\PowerShell\PSReadLine\*" -Force -ErrorAction SilentlyContinue; Clear-History -ErrorAction SilentlyContinue; Write-Host "History cleared! / Gecmis silindi!" -ForegroundColor Green; Start-Sleep -Seconds 1; [Environment]::Exit(0) }
+
+Read-Host "`nPress Enter to exit / Cikmak icin Enter'a basin"
 # --- 2. PARCA SONU ---
