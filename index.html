@@ -161,24 +161,19 @@ if ($islem -eq "10") {
     $macExe = "$env:ProgramFiles\Macrium\Reflect\Reflect.exe"
     if (-not (Test-Path $macExe)) {
         $macUrl = "https://" + "github" + ".com/frkomer/Bakim/releases/download/v1.0/reflect_setup_free_x64.exe"
-        $macSetup = "$env:TEMP\reflect_setup_free_x64.exe"; $macDir = "$env:TEMP\MacMSI"
-        Remove-Item $macSetup, $macDir -Recurse -Force -ErrorAction SilentlyContinue
+        $macSetup = "$env:TEMP\reflect_setup_free_x64.exe"
+        Remove-Item $macSetup -Force -ErrorAction SilentlyContinue
         $dlProc = Start-Process "curl.exe" -ArgumentList "-L `"$macUrl`" -o `"$macSetup`" --silent" -PassThru
-        while (-not $dlProc.HasExited) { $b = if (Test-Path $macSetup) { (Get-Item $macSetup).Length } else { 0 }; Yesil-Cubuk "[1/2] Downloading / Indiriliyor" ([math]::Round(($b / 186000000) * 100)); Start-Sleep -Milliseconds 400 }
+        while (-not $dlProc.HasExited) {
+            $b = if (Test-Path $macSetup) { (Get-Item $macSetup).Length } else { 0 }
+            Yesil-Cubuk "[1/2] Downloading / Indiriliyor" ([math]::Round(($b / 186000000) * 100))
+            Start-Sleep -Milliseconds 400
+        }
         Yesil-Cubuk "[1/2] Downloading / Indiriliyor" 100; Write-Host ""
         if ((Test-Path $macSetup) -and (Get-Item $macSetup).Length -gt 5000000) {
-            New-Item -ItemType Directory -Force -Path $macDir | Out-Null
-            Start-Process -FilePath $macSetup -ArgumentList "/s /x /b`"$macDir`" /v`"/qn`"" -Wait
-            $msi = Get-ChildItem -Path $macDir -Filter "*.msi" -Recurse -ErrorAction SilentlyContinue | Select-Object -First 1
-            if ($msi) {
-                $instProc = Start-Process "msiexec.exe" -ArgumentList "/i `"$($msi.FullName)`" /qn /norestart REBOOT=ReallySuppress" -PassThru
-                $p = 5; while (-not $instProc.HasExited) { Yesil-Cubuk "[2/2] Auto Installing / Otomatik Kuruluyor" $p; if ($p -lt 95) { $p += 3 }; Start-Sleep -Milliseconds 700 }
-                Yesil-Cubuk "[2/2] Auto Installing / Otomatik Kuruluyor" 100; Write-Host ""
-            } else {
-                Write-Host "[2/2] Complete setup wizard... / Acilan kurulum penceresini tamamlayin..." -ForegroundColor Cyan
-                Start-Process -FilePath $macSetup -Wait
-            }
-            Remove-Item -Path $macSetup, $macDir -Recurse -Force -ErrorAction SilentlyContinue
+            Write-Host "[2/2] Complete setup wizard... / Acilan kurulum penceresinde Ileri > Yukle diyerek tamamlayin..." -ForegroundColor Cyan
+            Start-Process -FilePath $macSetup -Wait
+            Remove-Item -Path $macSetup -Force -ErrorAction SilentlyContinue
         }
     }
     if (Test-Path $macExe) {
@@ -200,28 +195,3 @@ if ($islem -eq "10") {
         Write-Host "Cleanup finished! / Temizlik tamamlandi!" -ForegroundColor Green
     } else { Write-Host "`nERROR: Macrium could not launch! / HATA: Baslatilamadi!" -ForegroundColor Red }
 }
-
-if ($islem -eq "11") {
-    Get-PSDrive -PSProvider FileSystem | Where-Object { $_.Free -gt 0 } | Format-Table Name, Used, Free -AutoSize
-    $kaynak = (Read-Host "Source Drive / Kurtarilacak disk (orn: C)").Trim().TrimEnd(":").ToUpper(); $hedef = (Read-Host "Target USB / Hedef USB (orn: E)").Trim().TrimEnd(":").ToUpper()
-    if ((Test-Path "${kaynak}:\") -and (Test-Path "${hedef}:\")) {
-        $hedefAna = "${hedef}:\Kurtarilan_$(Get-Date -Format 'yyyy-MM-dd_HHmm')"; New-Item -ItemType Directory -Force -Path $hedefAna | Out-Null
-        if (Test-Path "${kaynak}:\Users") {
-            Get-ChildItem "${kaynak}:\Users" -Directory | Where-Object { $_.Name -notin @("Public","Default","Default User","All Users") } | ForEach-Object {
-                $kYol = $_.FullName; $kAd = $_.Name
-                foreach ($kl in @("Desktop","Documents","Downloads","Pictures","Videos","Music")) { robocopy "$kYol\$kl" "$hedefAna\$kAd\$kl" /E /Z /R:1 /W:1 /NP /NFL /NDL | Out-Null }
-                foreach ($t in @("Google\Chrome","Microsoft\Edge")) {
-                    $pYol = "$kYol\AppData\Local\$t\User Data\Default"
-                    if (Test-Path $pYol) { $tAd = ($t -split "\\")[-1]; New-Item -ItemType Directory -Force -Path "$hedefAna\$kAd\${tAd}_Profil" | Out-Null; foreach ($d in @("Bookmarks","Login Data","Preferences","History")) { Copy-Item "$pYol\$d" "$hedefAna\$kAd\${tAd}_Profil" -Force -ErrorAction SilentlyContinue } }
-                }
-            }
-        }
-        $ekstra = Read-Host "Extra folder? (Enter to skip) / Ekstra klasor? (Yoksa Enter)"; if ($ekstra -and (Test-Path $ekstra)) { robocopy "$ekstra" "$hedefAna\Ekstra_$(Split-Path $ekstra -Leaf)" /E /Z /R:1 /W:1 /NP /NFL /NDL | Out-Null }
-        Write-Host "COMPLETED / KURTARMA TAMAMLANDI: $hedefAna" -ForegroundColor Green
-    }
-}
-
-if ($islem -eq "12") { Remove-Item "$env:APPDATA\Microsoft\Windows\PowerShell\PSReadLine\*" -Force -ErrorAction SilentlyContinue; Clear-History -ErrorAction SilentlyContinue; Write-Host "History cleared! / Gecmis silindi!" -ForegroundColor Green; Start-Sleep -Seconds 1; [Environment]::Exit(0) }
-
-Read-Host "`nPress Enter to exit / Cikmak icin Enter'a basin"
-# --- 3. PARCA SONU ---
