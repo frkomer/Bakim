@@ -20,10 +20,18 @@ function Hedef-Klasor-Bul {
 }
 
 Write-Host "=== SYSTEM MAINTENANCE, DRIVER & DATA RECOVERY / BAKIM, SURUCU & VERI KURTARMA ===" -ForegroundColor Cyan
-Write-Host "1 - System & Junk Cleanup | 2 - Repair Windows (SFC/DISM) | 3 - Reset Network & DNS" -ForegroundColor Yellow
-Write-Host "4 - Backup All Drivers    | 5 - Restore All Drivers       | 6 - Auto-Install OEM & GPU" -ForegroundColor Yellow
-Write-Host "7 - Fix Unknown Drivers   | 8 - System Image Backup       | 9 - OS-Only Cloner (C:)" -ForegroundColor Yellow
-Write-Host "10 - Full Cloner (Macrium)| 11 - Emergency Data Recovery  | 12 - Clear History & Exit" -ForegroundColor Yellow
+Write-Host "1  - System & Junk Cleanup          (Gereksiz dosyalari ve onbellegi temizle)" -ForegroundColor Yellow
+Write-Host "2  - Repair Windows System Files    (Bozuk sistem dosyalarini onar - SFC & DISM)" -ForegroundColor Yellow
+Write-Host "3  - Reset Network & DNS Cache      (Ag ve internet baglanti sorunlarini sifirla)" -ForegroundColor Yellow
+Write-Host "4  - Backup All Drivers             (Format oncesi tum suruculeri USB/Diske yedekle)" -ForegroundColor Yellow
+Write-Host "5  - Restore All Drivers            (Format sonrasi yedeklenen suruculeri geri yukle)" -ForegroundColor Yellow
+Write-Host "6  - Auto-Install OEM & GPU Drivers (Marka ve ekran karti suruculerini cek/kur)" -ForegroundColor Yellow
+Write-Host "7  - Fix Unknown Devices (Drivers)  (Tum engelleri kaldir, eksik suruculeri kur)" -ForegroundColor Yellow
+Write-Host "8  - System / Custom Image Backup   (Tam sistem veya secili klasor imaji al)" -ForegroundColor Yellow
+Write-Host "9  - OS-Only Live Cloner (C:)       (Program kurmadan sadece Windows C: diskini klonla)" -ForegroundColor Yellow
+Write-Host "10 - Full Disk Cloner (Macrium 8)   (Tum diski C+D klonla ve is bitince araci otomatik sil)" -ForegroundColor Yellow
+Write-Host "11 - Emergency Data Recovery        (Acilmayan diskten Masaustu, Belgeler, Tarayici kurtar)" -ForegroundColor Yellow
+Write-Host "12 - Clear PS History & Exit        (PowerShell komut gecmisini kalici sil ve cik)" -ForegroundColor Magenta
 
 $islem = Read-Host "`nSelect Option / Islem Secin (1-12)"
 if ($islem -notin @("1","2","3","4","5","6","7","8","9","10","11","12")) { Read-Host "Invalid / Gecersiz secim! Enter"; return }
@@ -33,23 +41,23 @@ if ($islem -eq "1") {
     Stop-Service -Name wuauserv -Force -ErrorAction SilentlyContinue
     Remove-Item -Path "C:\Windows\SoftwareDistribution\Download\*" -Recurse -Force -ErrorAction SilentlyContinue
     Start-Service -Name wuauserv -ErrorAction SilentlyContinue
-    Write-Host "System cleanup completed! / Temizlik tamamlandi!" -ForegroundColor Green
+    Write-Host "System cleanup completed! / Sistem temizligi tamamlandi!" -ForegroundColor Green
 }
 
-if ($islem -eq "2") { DISM /Online /Cleanup-Image /RestoreHealth; sfc /scannow; Write-Host "System repair completed! / Onarim tamamlandi!" -ForegroundColor Green }
+if ($islem -eq "2") { DISM /Online /Cleanup-Image /RestoreHealth; sfc /scannow; Write-Host "System repair completed! / Sistem onarimi tamamlandi!" -ForegroundColor Green }
 
 if ($islem -eq "3") { ipconfig /flushdns | Out-Null; netsh winsock reset | Out-Null; netsh int ip reset | Out-Null; Write-Host "Network reset completed! / Ag sifirlandi!" -ForegroundColor Green }
 
 if ($islem -eq "4") {
     $yedekYol = Hedef-Klasor-Bul; New-Item -ItemType Directory -Force -Path $yedekYol | Out-Null
-    dism /online /export-driver /destination:"$yedekYol"; Write-Host "Driver backup completed / Yedeklendi: $yedekYol" -ForegroundColor Green
+    dism /online /export-driver /destination:"$yedekYol"; Write-Host "Driver backup completed / Suruculer yedeklendi: $yedekYol" -ForegroundColor Green
 }
 
 if ($islem -eq "5") {
     $bulunanYol = $null
     foreach ($drv in (Get-PSDrive -PSProvider FileSystem | Select-Object -ExpandProperty Root)) { $aday = Join-Path $drv "DriverYedek"; if (Test-Path $aday) { $bulunanYol = $aday; break } }
-    if ($bulunanYol) { pnputil /add-driver "$bulunanYol\*.inf" /subdirs /install; Write-Host "Driver restore completed! / Suruculer yuklendi!" -ForegroundColor Green }
-    else { Write-Host "ERROR: DriverYedek not found! / HATA: DriverYedek bulunamadi!" -ForegroundColor Red }
+    if ($bulunanYol) { pnputil /add-driver "$bulunanYol\*.inf" /subdirs /install; Write-Host "Driver restore completed! / Tum suruculer yuklendi!" -ForegroundColor Green }
+    else { Write-Host "ERROR: DriverYedek not found! / HATA: DriverYedek klasoru bulunamadi!" -ForegroundColor Red }
 }
 
 if ($islem -eq "6") {
@@ -72,11 +80,11 @@ if ($islem -eq "6") {
             elseif ($g.Name -match "Intel") { Winget-Veya-ResmiKur "Intel.IntelDriverAndSupportAssistant" "https://intel.com" "/quiet /norestart" "IntelDSA.exe" }
         }
     }
-    Write-Host "All OEM & GPU drivers installed! / Suruculer kuruldu!" -ForegroundColor Green
+    Write-Host "All OEM & GPU drivers installed! / Tum marka ve ekran karti suruculeri kuruldu!" -ForegroundColor Green
 }
 if ($islem -eq "7") {
     $eksikler = Get-CimInstance Win32_PnPEntity | Where-Object { $_.ConfigManagerErrorCode -ne 0 }
-    if (-not $eksikler) { Write-Host "No missing drivers! / Eksik surucu yok!" -ForegroundColor Green }
+    if (-not $eksikler) { Write-Host "No missing drivers! / Eksik veya sari unlemli surucu yok!" -ForegroundColor Green }
     else {
         $hvciYol = "HKLM:\SYSTEM\CurrentControlSet\Control\DeviceGuard\Scenarios\HypervisorEnforcedCodeIntegrity"; if (-not (Test-Path $hvciYol)) { New-Item -Path $hvciYol -Force | Out-Null }
         Set-ItemProperty -Path $hvciYol -Name "Enabled" -Value 0 -Type DWord -Force -ErrorAction SilentlyContinue
@@ -87,7 +95,7 @@ if ($islem -eq "7") {
             $wuSession = New-Object -ComObject Microsoft.Update.Session; $wuResults = $wuSession.CreateUpdateSearcher().Search("IsInstalled=0 and Type='Driver'")
             for ($i = 0; $i -lt $wuResults.Updates.Count; $i++) {
                 $tek = New-Object -ComObject Microsoft.Update.UpdateColl; $tek.Add($wuResults.Updates.Item($i)) | Out-Null
-                Write-Host "[$($i+1)/$($wuResults.Updates.Count)] $($wuResults.Updates.Item($i).Title)" -ForegroundColor Yellow
+                Write-Host "[$($i+1)/$($wuResults.Updates.Count)] Installing / Kuruluyor: $($wuResults.Updates.Item($i).Title)" -ForegroundColor Yellow
                 $dl = $wuSession.CreateUpdateDownloader(); $dl.Updates = $tek; $dl.Download() | Out-Null
                 $inst = $wuSession.CreateUpdateInstaller(); $inst.Updates = $tek; $inst.Install() | Out-Null
             }
@@ -100,12 +108,12 @@ if ($islem -eq "7") {
             $sdioPkg = Get-ChildItem -Path "$env:LOCALAPPDATA\Microsoft\WinGet\Packages" -Filter "GlennDelahoy.SnappyDriverInstallerOrigin*" -Directory -ErrorAction SilentlyContinue
             if ($sdioPkg) { Remove-Item -Path "$($sdioPkg.FullName)\*\drivers\*" -Recurse -Force -ErrorAction SilentlyContinue }
         }
-        Write-Host "Rebooting in 15s... / 15 saniye icinde yeniden baslatilacak..." -ForegroundColor Green; Start-Sleep -Seconds 15; Restart-Computer -Force
+        Write-Host "Rebooting in 15s... / Tum suruculer kuruldu, 15 saniye icinde yeniden baslatilacak..." -ForegroundColor Green; Start-Sleep -Seconds 15; Restart-Computer -Force
     }
 }
 
 if ($islem -eq "8") {
-    $imajTip = Read-Host "1 - Full System Image | 2 - Custom Folder/Drive"
+    $imajTip = Read-Host "1 - Full System Image (Tam Sistem Imaji) | 2 - Custom Folder/Drive (Secili Klasor/Surucu)"
     $hedefHarf = (Read-Host "Target Drive Letter / Hedef surucu (orn: E)").Trim().TrimEnd(":").ToUpper()
     if ($hedefHarf -and (Test-Path "${hedefHarf}:\")) {
         if ($imajTip -eq "1") { wbadmin start backup -backupTarget:"${hedefHarf}:" -include:C: -allCritical -quiet }
@@ -131,7 +139,7 @@ if ($islem -eq "9") {
         cmd /c rmdir "$snap" 2>$null; $sObj.Delete(); dism /Apply-Image /ImageFile:"$wim" /Index:1 /ApplyDir:"W:\"; Remove-Item $wim -Force
         if ($isUefi) { bcdboot W:\Windows /s S: /f UEFI | Out-Null } else { bcdboot W:\Windows /s S: /f BIOS | Out-Null }
         $dpClean = "select volume S`nremove letter=S`nselect volume W`nremove letter=W`nexit"; $dpCleanFile = "$env:TEMP\dp_cl.txt"; $dpClean | Out-File $dpCleanFile -Encoding ASCII; diskpart /s $dpCleanFile | Out-Null; Remove-Item $dpCleanFile -Force
-        Write-Host "C: CLONING COMPLETED! / KLONLAMA TAMAMLANDI!" -ForegroundColor Green
+        Write-Host "C: CLONING COMPLETED! / C: KLONLAMA TAMAMLANDI!" -ForegroundColor Green
     }
 }
 
@@ -173,7 +181,7 @@ if ($islem -eq "11") {
             }
         }
         $ekstra = Read-Host "Extra folder? (Enter to skip) / Ekstra klasor? (Yoksa Enter)"; if ($ekstra -and (Test-Path $ekstra)) { robocopy "$ekstra" "$hedefAna\Ekstra_$(Split-Path $ekstra -Leaf)" /E /Z /R:1 /W:1 /NP /NFL /NDL | Out-Null }
-        Write-Host "COMPLETED / TAMAMLANDI: $hedefAna" -ForegroundColor Green
+        Write-Host "COMPLETED / KURTARMA TAMAMLANDI: $hedefAna" -ForegroundColor Green
     }
 }
 
