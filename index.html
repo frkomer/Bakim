@@ -87,6 +87,7 @@ if ($islem -eq "6") {
     }
     Write-Host "All OEM & GPU drivers installed! / Tum marka ve ekran karti suruculeri kuruldu!" -ForegroundColor Green
 }
+
 if ($islem -eq "7") {
     $eksikler = Get-CimInstance Win32_PnPEntity | Where-Object { $_.ConfigManagerErrorCode -ne 0 }
     if (-not $eksikler) { Write-Host "No missing drivers! / Eksik veya sari unlemli surucu yok!" -ForegroundColor Green }
@@ -116,7 +117,6 @@ if ($islem -eq "7") {
         Write-Host "Rebooting in 15s... / Tum suruculer kuruldu, 15 saniye icinde yeniden baslatilacak..." -ForegroundColor Green; Start-Sleep -Seconds 15; Restart-Computer -Force
     }
 }
-
 if ($islem -eq "8") {
     $imajTip = Read-Host "1 - Full System Image (Tam Sistem Imaji) | 2 - Custom Folder/Drive (Secili Klasor/Surucu)"
     $hedefHarf = (Read-Host "Target Drive Letter / Hedef surucu (orn: E)").Trim().TrimEnd(":").ToUpper()
@@ -196,3 +196,8 @@ if ($islem -eq "12") {
     Remove-Item "$env:APPDATA\Microsoft\Windows\PowerShell\PSReadLine\*" -Force -ErrorAction SilentlyContinue
     Clear-History -ErrorAction SilentlyContinue
     Write-Host "History cleared! / Gecmis silindi!" -ForegroundColor Green
+    Start-Sleep -Seconds 1
+    [Environment]::Exit(0)
+}
+
+Read-Host "`nPress Enter to exit / Cikmak icin Enter'a basin"
