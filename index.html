@@ -151,14 +151,14 @@ if ($islem -eq "9") {
 if ($islem -eq "10") {
     $macExe = "$env:ProgramFiles\Macrium\Reflect\Reflect.exe"
     if (-not (Test-Path $macExe)) {
-        Write-Host "Downloading & Installing Macrium Reflect 8... / Macrium Reflect 8 indiriliyor ve kuruluyor..." -ForegroundColor Yellow
+        Write-Host "Downloading Macrium Reflect 8... / Macrium Reflect 8 indiriliyor..." -ForegroundColor Yellow
         [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
         $macUrl = "https://" + "github" + ".com/frkomer/Bakim/releases/download/v1.0/reflect_setup_free_x64.exe"
         $macSetup = "$env:TEMP\reflect_setup_free_x64.exe"
-        try { Invoke-WebRequest -Uri $macUrl -OutFile $macSetup -UserAgent "Mozilla/5.0" -UseBasicParsing -ErrorAction Stop } catch { Write-Host "Download error / Indirme hatasi: $($_.Exception.Message)" -ForegroundColor Red }
+        try { Invoke-WebRequest -Uri $macUrl -OutFile $macSetup -UserAgent "Mozilla/5.0" -UseBasicParsing -ErrorAction Stop } catch {}
         if ((Test-Path $macSetup) -and (Get-Item $macSetup).Length -gt 5000000) {
-            Start-Process -FilePath $macSetup -ArgumentList "/qn /norestart" -Wait
-            if (-not (Test-Path $macExe)) { Start-Process -FilePath $macSetup -ArgumentList "/S" -Wait }
+            Write-Host "Complete the setup wizard... / Acilan kurulum ekranini tamamlayin..." -ForegroundColor Cyan
+            Start-Process -FilePath $macSetup -Wait
             Remove-Item -Path $macSetup -Force -ErrorAction SilentlyContinue
         }
     }
