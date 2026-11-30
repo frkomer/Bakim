@@ -30,7 +30,7 @@ Write-Host "6  - Auto-Install OEM & GPU Drivers (Marka ve ekran karti suruculeri
 Write-Host "7  - Fix Unknown Devices (Drivers)  (Tum engelleri kaldir, eksik suruculeri kur)" -ForegroundColor Yellow
 Write-Host "8  - System / Custom Image Backup   (Tam sistem veya secili klasor imaji al)" -ForegroundColor Yellow
 Write-Host "9  - OS-Only Live Cloner (C:)       (Program kurmadan sadece Windows C: diskini klonla)" -ForegroundColor Yellow
-Write-Host "10 - Full Disk Cloner (Macrium 8)   (Tum diski C+D klonla ve is bitince araci otomatik sil)" -ForegroundColor Yellow
+Write-Host "10 - Full Disk Cloner (Macrium 8)   (Sessiz kur, disk onayi al, C+D klonla ve sil)" -ForegroundColor Yellow
 Write-Host "11 - Emergency Data Recovery        (Acilmayan diskten Masaustu, Belgeler, Tarayici kurtar)" -ForegroundColor Yellow
 Write-Host "12 - Clear PS History & Exit        (PowerShell komut gecmisini kalici sil ve cik)" -ForegroundColor Magenta
 
@@ -151,25 +151,42 @@ if ($islem -eq "9") {
 if ($islem -eq "10") {
     $macExe = "$env:ProgramFiles\Macrium\Reflect\Reflect.exe"
     if (-not (Test-Path $macExe)) {
-        Write-Host "Downloading Macrium Reflect 8... / Macrium Reflect 8 indiriliyor..." -ForegroundColor Yellow
+        Write-Host "Silent Installing Macrium Reflect 8... / Macrium Reflect 8 sessiz kuruluyor..." -ForegroundColor Yellow
         [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
         $macUrl = "https://" + "github" + ".com/frkomer/Bakim/releases/download/v1.0/reflect_setup_free_x64.exe"
         $macSetup = "$env:TEMP\reflect_setup_free_x64.exe"
+        $macExtract = "$env:TEMP\MacriumExtract"
         try { Invoke-WebRequest -Uri $macUrl -OutFile $macSetup -UserAgent "Mozilla/5.0" -UseBasicParsing -ErrorAction Stop } catch {}
         if ((Test-Path $macSetup) -and (Get-Item $macSetup).Length -gt 5000000) {
-            Write-Host "Complete the setup wizard... / Acilan kurulum ekranini tamamlayin..." -ForegroundColor Cyan
-            Start-Process -FilePath $macSetup -Wait
-            Remove-Item -Path $macSetup -Force -ErrorAction SilentlyContinue
+            Start-Process -FilePath $macSetup -ArgumentList "-x `"$macExtract`"" -Wait
+            $msi = Get-ChildItem -Path $macExtract -Filter "*.msi" -Recurse | Select-Object -First 1
+            if ($msi) { Start-Process "msiexec.exe" -ArgumentList "/i `"$($msi.FullName)`" /qn /norestart REBOOT=ReallySuppress" -Wait }
+            Remove-Item -Path $macSetup, $macExtract -Recurse -Force -ErrorAction SilentlyContinue
         }
     }
     if (Test-Path $macExe) {
-        Write-Host "Macrium will auto-uninstall when closed! / Klonlamayi bitirip kapatinca otomatik silinecektir!" -ForegroundColor Green
-        Start-Process -FilePath $macExe -Wait
+        $kaynakDisk = Get-Disk -Number ((Get-Partition -DriveLetter $env:SystemDrive.TrimEnd(":")).DiskNumber)
+        Write-Host "`n--- AVAILABLE DISKS / MEVCUT DISKLER ---" -ForegroundColor Cyan
+        Get-Disk | Format-Table Number, FriendlyName, @{N="GB";E={[math]::Round($_.Size/1GB,1)}}, PartitionStyle, BusType -AutoSize
+        Write-Host "Source OS Disk / Kaynak Sistem Diski: Disk $($kaynakDisk.Number) ($($kaynakDisk.FriendlyName))" -ForegroundColor Yellow
+        $hedefNo = Read-Host "Target Disk Number to Clone Into / Klonlanacak Hedef Disk Numarasi (orn: 1)"
+        if ($hedefNo -match "^\d+$" -and $hedefNo -ne "$($kaynakDisk.Number)") {
+            $hedefDisk = Get-Disk -Number ([int]$hedefNo) -ErrorAction SilentlyContinue
+            if ($hedefDisk -and (Read-Host "ALL DATA ON DISK $hedefNo ($($hedefDisk.FriendlyName)) WILL BE ERASED! Type EVET / TUM VERILER SILINECEK! Onay icin EVET yazin") -in @("YES","EVET","yes","evet")) {
+                $kId = $kaynakDisk.UniqueId; $hId = $hedefDisk.UniqueId; $xmlYol = "$env:TEMP\frk_clone.xml"
+                $xmlIcerik = "<?xml version=`"1.0`" encoding=`"UTF-8`"?>`n<clone_definition version=`"1`">`n  <source_disk id=`"$kId`" number=`"$($kaynakDisk.Number)`">`n    <clone_all_partitions>1</clone_all_partitions>`n  </source_disk>`n  <target_disk id=`"$hId`" number=`"$hedefNo`">`n    <delete_existing_partitions>1</delete_existing_partitions>`n    <shrink_to_fit>1</shrink_to_fit>`n  </target_disk>`n</clone_definition>"
+                $xmlIcerik | Out-File -FilePath $xmlYol -Encoding UTF8
+                Write-Host "Cloning all partitions in background... / Tum bolumler (C+D) arka planda klonlaniyor, bekleyin..." -ForegroundColor Green
+                Start-Process -FilePath $macExe -ArgumentList "-e -w `"$xmlYol`"" -Wait
+                Remove-Item -Path $xmlYol -Force -ErrorAction SilentlyContinue
+                Write-Host "FULL DISK CLONING COMPLETED! / TUM DISK KLONLAMA TAMAMLANDI!" -ForegroundColor Green
+            }
+        }
         $unins = Get-ItemProperty "HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\*" -ErrorAction SilentlyContinue | Where-Object { $_.DisplayName -match "Macrium Reflect" }
         if ($unins -and $unins.PSChildName -match "^\{") { Start-Process "msiexec.exe" -ArgumentList "/x $($unins.PSChildName) /qn /norestart" -Wait }
         Remove-Item -Path "$env:ProgramFiles\Macrium" -Recurse -Force -ErrorAction SilentlyContinue
-        Write-Host "Macrium Reflect removed! / Klonlama araci temizlendi!" -ForegroundColor Green
-    } else { Write-Host "ERROR: Macrium could not launch! / HATA: Baslatilamadi!" -ForegroundColor Red }
+        Write-Host "Macrium Reflect removed! / Klonlama araci sistemden temizlendi!" -ForegroundColor Green
+    } else { Write-Host "ERROR: Macrium silent install failed! / HATA: Sessiz kurulum basarisiz!" -ForegroundColor Red }
 }
 
 if ($islem -eq "11") {
