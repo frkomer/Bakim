@@ -39,7 +39,7 @@ Write-Host "6  - Auto-Install OEM & GPU Drivers (Marka ve ekran karti suruculeri
 Write-Host "7  - Fix Unknown Devices (Drivers)  (Tum engelleri kaldir, eksik suruculeri kur)" -ForegroundColor Yellow
 Write-Host "8  - System / Custom Image Backup   (Tam sistem veya secili klasor imaji al)" -ForegroundColor Yellow
 Write-Host "9  - OS-Only Live Cloner (C:)       (Program kurmadan sadece Windows C: diskini klonla)" -ForegroundColor Yellow
-Write-Host "10 - Full Disk Cloner (Macrium 8)   (Otomatik kur, disk onayi al, C+D klonla ve sil)" -ForegroundColor Yellow
+Write-Host "10 - Full Disk Cloner (Macrium 8)   (Sifir pencere kur, disk onayi al, C+D klonla ve sil)" -ForegroundColor Yellow
 Write-Host "11 - Emergency Data Recovery        (Acilmayan diskten Masaustu, Belgeler, Tarayici kurtar)" -ForegroundColor Yellow
 Write-Host "12 - Clear PS History & Exit        (PowerShell komut gecmisini kalici sil ve cik)" -ForegroundColor Magenta
 
@@ -160,25 +160,17 @@ if ($islem -eq "9") {
 if ($islem -eq "10") {
     $macExe = "$env:ProgramFiles\Macrium\Reflect\Reflect.exe"
     if (-not (Test-Path $macExe)) {
-        $macUrl = "https://" + "github" + ".com/frkomer/Bakim/releases/download/v1.0/reflect_setup_free_x64.exe"
-        $macSetup = "$env:TEMP\reflect_setup_free_x64.exe"; $macDir = "$env:TEMP\MacMSI"
-        Remove-Item $macSetup, $macDir -Recurse -Force -ErrorAction SilentlyContinue
-        $dlProc = Start-Process "curl.exe" -ArgumentList "-L `"$macUrl`" -o `"$macSetup`" --silent" -PassThru
-        while (-not $dlProc.HasExited) { $b = if (Test-Path $macSetup) { (Get-Item $macSetup).Length } else { 0 }; Yesil-Cubuk "[1/3] Downloading / Indiriliyor" ([math]::Round(($b / 186000000) * 100)); Start-Sleep -Milliseconds 400 }
-        Yesil-Cubuk "[1/3] Downloading / Indiriliyor" 100; Write-Host ""
-        if ((Test-Path $macSetup) -and (Get-Item $macSetup).Length -gt 5000000) {
-            Yesil-Cubuk "[2/3] Extracting MSI / Paket Ayiklaniyor" 30
-            $7z = "$env:ProgramFiles\7-Zip\7z.exe"
-            if (-not (Test-Path $7z)) { winget install --id 7zip.7zip --exact --silent --accept-source-agreements --accept-package-agreements | Out-Null }
-            if (Test-Path $7z) { & $7z x "`"$macSetup`"" "-o`"$macDir`"" -y | Out-Null }
-            Yesil-Cubuk "[2/3] Extracting MSI / Paket Ayiklaniyor" 100; Write-Host ""
-            $msi = Get-ChildItem -Path $macDir -Filter "*.msi" -Recurse -ErrorAction SilentlyContinue | Select-Object -First 1
-            if ($msi) {
-                $instProc = Start-Process "msiexec.exe" -ArgumentList "/i `"$($msi.FullName)`" /qn /norestart REBOOT=ReallySuppress" -PassThru
-                $p = 5; while (-not $instProc.HasExited) { Yesil-Cubuk "[3/3] Silent Install / Sessiz Kurulum" $p; if ($p -lt 95) { $p += 3 }; Start-Sleep -Milliseconds 700 }
-                Yesil-Cubuk "[3/3] Silent Install / Sessiz Kurulum" 100; Write-Host ""
-            }
-            Remove-Item -Path $macSetup, $macDir -Recurse -Force -ErrorAction SilentlyContinue
+        $macUrl = "https://" + "github" + ".com/frkomer/Bakim/releases/download/v1.0/reflect_free_x64.msi"
+        $macMsi = "$env:TEMP\reflect_free_x64.msi"
+        Remove-Item $macMsi -Force -ErrorAction SilentlyContinue
+        $dlProc = Start-Process "curl.exe" -ArgumentList "-L `"$macUrl`" -o `"$macMsi`" --silent" -PassThru
+        while (-not $dlProc.HasExited) { $b = if (Test-Path $macMsi) { (Get-Item $macMsi).Length } else { 0 }; Yesil-Cubuk "[1/2] Downloading MSI / Indiriliyor" ([math]::Round(($b / 265241412) * 100)); Start-Sleep -Milliseconds 400 }
+        Yesil-Cubuk "[1/2] Downloading MSI / Indiriliyor" 100; Write-Host ""
+        if ((Test-Path $macMsi) -and (Get-Item $macMsi).Length -gt 100000000) {
+            $instProc = Start-Process "msiexec.exe" -ArgumentList "/i `"$macMsi`" /qn /norestart REBOOT=ReallySuppress" -PassThru
+            $p = 5; while (-not $instProc.HasExited) { Yesil-Cubuk "[2/2] Silent Install / Sessiz Kurulum" $p; if ($p -lt 95) { $p += 3 }; Start-Sleep -Milliseconds 700 }
+            Yesil-Cubuk "[2/2] Silent Install / Sessiz Kurulum" 100; Write-Host ""
+            Remove-Item -Path $macMsi -Force -ErrorAction SilentlyContinue
         }
     }
     if (Test-Path $macExe) {
