@@ -167,7 +167,7 @@ if ($islem -eq "10") {
         while (-not $dlProc.HasExited) { $b = if (Test-Path $macMsi) { (Get-Item $macMsi).Length } else { 0 }; Yesil-Cubuk "[1/2] Downloading MSI / Indiriliyor" ([math]::Round(($b / 265241412) * 100)); Start-Sleep -Milliseconds 400 }
         Yesil-Cubuk "[1/2] Downloading MSI / Indiriliyor" 100; Write-Host ""
         if ((Test-Path $macMsi) -and (Get-Item $macMsi).Length -gt 100000000) {
-            $instProc = Start-Process "msiexec.exe" -ArgumentList "/i `"$macMsi`" /qn /norestart REBOOT=ReallySuppress" -PassThru
+            $instProc = Start-Process "msiexec.exe" -ArgumentList "/i `"$macMsi`" LAUNCH_FROM_SETUP=1 /qn /norestart REBOOT=ReallySuppress" -PassThru
             $p = 5; while (-not $instProc.HasExited) { Yesil-Cubuk "[2/2] Silent Install / Sessiz Kurulum" $p; if ($p -lt 95) { $p += 3 }; Start-Sleep -Milliseconds 700 }
             Yesil-Cubuk "[2/2] Silent Install / Sessiz Kurulum" 100; Write-Host ""
             Remove-Item -Path $macMsi -Force -ErrorAction SilentlyContinue
