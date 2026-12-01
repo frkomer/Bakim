@@ -159,7 +159,7 @@ if ($islem -eq "9") {
 # --- 2. PARCANIN SONU ---
 if ($islem -eq "10") {
     $macUrl = "https://" + "github" + ".com/frkomer/Bakim/releases/download/v1.0/Macrium8.zip"
-    $macDir = "C:\MacTmp"; $macZip = "$macDir\Macrium8.zip"; $macExe = "$macDir\Reflect\Reflect.exe"
+    $macDir = "C:\Windows\Temp\MacTmp"; $macZip = "$macDir\Macrium8.zip"; $macExe = "$macDir\Reflect\Reflect.exe"
     Remove-Item $macDir -Recurse -Force -ErrorAction SilentlyContinue
     New-Item -ItemType Directory -Force -Path $macDir | Out-Null
     $dlProc = Start-Process "curl.exe" -ArgumentList "-L `"$macUrl`" -o $macZip --silent" -PassThru
