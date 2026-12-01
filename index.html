@@ -39,7 +39,7 @@ Write-Host "6  - Auto-Install OEM & GPU Drivers (Marka ve ekran karti suruculeri
 Write-Host "7  - Fix Unknown Devices (Drivers)  (Tum engelleri kaldir, eksik suruculeri kur)" -ForegroundColor Yellow
 Write-Host "8  - System / Custom Image Backup   (Tam sistem veya secili klasor imaji al)" -ForegroundColor Yellow
 Write-Host "9  - OS-Only Live Cloner (C:)       (Program kurmadan sadece Windows C: diskini klonla)" -ForegroundColor Yellow
-Write-Host "10 - Full Disk Cloner (Macrium 8)   (Sifir pencere kur, disk onayi al, C+D klonla ve sil)" -ForegroundColor Yellow
+Write-Host "10 - Full Disk Cloner (Macrium 8)   (Kurulumsuz calistir, disk onayi al, C+D klonla ve sil)" -ForegroundColor Yellow
 Write-Host "11 - Emergency Data Recovery        (Acilmayan diskten Masaustu, Belgeler, Tarayici kurtar)" -ForegroundColor Yellow
 Write-Host "12 - Clear PS History & Exit        (PowerShell komut gecmisini kalici sil ve cik)" -ForegroundColor Magenta
 
@@ -158,20 +158,17 @@ if ($islem -eq "9") {
 }
 # --- 2. PARCANIN SONU ---
 if ($islem -eq "10") {
-    $macExe = "$env:ProgramFiles\Macrium\Reflect\Reflect.exe"
-    if (-not (Test-Path $macExe)) {
-        $macUrl = "https://" + "github" + ".com/frkomer/Bakim/releases/download/v1.0/reflect_free_x64.msi"
-        $macMsi = "$env:TEMP\reflect_free_x64.msi"
-        Remove-Item $macMsi -Force -ErrorAction SilentlyContinue
-        $dlProc = Start-Process "curl.exe" -ArgumentList "-L `"$macUrl`" -o `"$macMsi`" --silent" -PassThru
-        while (-not $dlProc.HasExited) { $b = if (Test-Path $macMsi) { (Get-Item $macMsi).Length } else { 0 }; Yesil-Cubuk "[1/2] Downloading MSI / Indiriliyor" ([math]::Round(($b / 265241412) * 100)); Start-Sleep -Milliseconds 400 }
-        Yesil-Cubuk "[1/2] Downloading MSI / Indiriliyor" 100; Write-Host ""
-        if ((Test-Path $macMsi) -and (Get-Item $macMsi).Length -gt 100000000) {
-            $instProc = Start-Process "msiexec.exe" -ArgumentList "/i `"$macMsi`" LAUNCH_FROM_SETUP=1 /qn /norestart REBOOT=ReallySuppress" -PassThru
-            $p = 5; while (-not $instProc.HasExited) { Yesil-Cubuk "[2/2] Silent Install / Sessiz Kurulum" $p; if ($p -lt 95) { $p += 3 }; Start-Sleep -Milliseconds 700 }
-            Yesil-Cubuk "[2/2] Silent Install / Sessiz Kurulum" 100; Write-Host ""
-            Remove-Item -Path $macMsi -Force -ErrorAction SilentlyContinue
-        }
+    $macUrl = "https://" + "github" + ".com/frkomer/Bakim/releases/download/v1.0/Macrium8.zip"
+    $macDir = "C:\MacTmp"; $macZip = "$macDir\Macrium8.zip"; $macExe = "$macDir\Reflect\Reflect.exe"
+    Remove-Item $macDir -Recurse -Force -ErrorAction SilentlyContinue
+    New-Item -ItemType Directory -Force -Path $macDir | Out-Null
+    $dlProc = Start-Process "curl.exe" -ArgumentList "-L `"$macUrl`" -o $macZip --silent" -PassThru
+    while (-not $dlProc.HasExited) { $b = if (Test-Path $macZip) { (Get-Item $macZip).Length } else { 0 }; Yesil-Cubuk "[1/2] Downloading / Indiriliyor" ([math]::Round(($b / 180000000) * 100)); Start-Sleep -Milliseconds 400 }
+    Yesil-Cubuk "[1/2] Downloading / Indiriliyor" 100; Write-Host ""
+    if ((Test-Path $macZip) -and (Get-Item $macZip).Length -gt 5000000) {
+        Yesil-Cubuk "[2/2] Extracting / Hazirlaniyor" 40
+        Expand-Archive -Path $macZip -DestinationPath $macDir -Force
+        Yesil-Cubuk "[2/2] Extracting / Hazirlaniyor" 100; Write-Host ""
     }
     if (Test-Path $macExe) {
         $kaynakDisk = Get-Disk -Number ((Get-Partition -DriveLetter $env:SystemDrive.TrimEnd(":")).DiskNumber)
@@ -186,11 +183,9 @@ if ($islem -eq "10") {
                 Start-Process -FilePath $macExe -Wait
             }
         }
-        $unins = Get-ItemProperty "HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\*" -ErrorAction SilentlyContinue | Where-Object { $_.DisplayName -match "Macrium Reflect" }
-        if ($unins -and $unins.PSChildName -match "^\{") { Start-Process "msiexec.exe" -ArgumentList "/x $($unins.PSChildName) /qn /norestart" -Wait }
-        Remove-Item -Path "$env:ProgramFiles\Macrium" -Recurse -Force -ErrorAction SilentlyContinue
-        Write-Host "Cleanup finished! / Temizlik tamamlandi!" -ForegroundColor Green
     } else { Write-Host "`nERROR: Macrium could not launch! / HATA: Baslatilamadi!" -ForegroundColor Red }
+    Remove-Item -Path $macDir -Recurse -Force -ErrorAction SilentlyContinue
+    Write-Host "Cleanup finished! / Temizlik tamamlandi!" -ForegroundColor Green
 }
 
 if ($islem -eq "11") {
