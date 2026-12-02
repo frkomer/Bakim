@@ -15,7 +15,10 @@ function Winget-Veya-ResmiKur {
         try {
             [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
             Invoke-WebRequest -Uri $ResmiUrl -OutFile $hedef -UserAgent "Mozilla/5.0" -UseBasicParsing -ErrorAction Stop
-            if (Test-Path $hedef) { Start-Process -FilePath $hedef -ArgumentList $SessizArg -Wait; Remove-Item -Path $hedef -Force -ErrorAction SilentlyContinue }
+            if (Test-Path $hedef) {
+                Start-Process -FilePath $hedef -ArgumentList $SessizArg -Wait
+                Remove-Item -Path $hedef -Force -ErrorAction SilentlyContinue
+            }
         } catch {}
     }
 }
@@ -42,47 +45,82 @@ Write-Host "9  - OS-Only Live Cloner (C:)       (Program kurmadan sadece Windows
 Write-Host "10 - Full Disk Cloner (Macrium 8)   (Kurulumsuz calistir, disk onayi al, C+D klonla ve sil)" -ForegroundColor Yellow
 Write-Host "11 - Emergency Data Recovery        (Acilmayan diskten Masaustu, Belgeler, Tarayici kurtar)" -ForegroundColor Yellow
 Write-Host "12 - Clear PS History & Exit        (PowerShell komut gecmisini kalici sil ve cik)" -ForegroundColor Magenta
+Write-Host "13 - Network & Saved Wi-Fi Keys     (IP, Ping testi ve kayitli Wi-Fi sifrelerini goster)" -ForegroundColor Green
+Write-Host "14 - Windows License & BitLocker    (Urun anahtari, Seri No ve BitLocker anahtarini yedekle)" -ForegroundColor Green
+Write-Host "15 - Startup & Speed Optimizer      (Gereksiz baslangic programlarini ve telemetriyi kapat)" -ForegroundColor Green
+Write-Host "16 - Enable Remote Desktop (RDP)    (Uzak Masaustu erisimini ve guvenlik duvari iznini ac)" -ForegroundColor Green
+Write-Host "17 - Laptop Battery Health Check    (Programsiz batarya omru ve kapasite analizi yap)" -ForegroundColor Green
 
-$islem = Read-Host "`nSelect Option / Islem Secin (1-12)"
-if ($islem -notin @("1","2","3","4","5","6","7","8","9","10","11","12")) { Read-Host "Invalid / Gecersiz secim! Enter"; return }
+$islem = Read-Host "`nSelect Option / Islem Secin (1-17)"
+$gecerli = @("1","2","3","4","5","6","7","8","9","10","11","12","13","14","15","16","17")
+if ($islem -notin $gecerli) { Read-Host "Invalid / Gecersiz secim! Enter"; return }
 
 if ($islem -eq "1") {
-    foreach ($y in @("$env:TEMP\*", "C:\Windows\Temp\*", "C:\Windows\Prefetch\*")) { Remove-Item -Path $y -Recurse -Force -ErrorAction SilentlyContinue }
+    foreach ($y in @("$env:TEMP\*", "C:\Windows\Temp\*", "C:\Windows\Prefetch\*")) {
+        Remove-Item -Path $y -Recurse -Force -ErrorAction SilentlyContinue
+    }
     Stop-Service -Name wuauserv -Force -ErrorAction SilentlyContinue
     Remove-Item -Path "C:\Windows\SoftwareDistribution\Download\*" -Recurse -Force -ErrorAction SilentlyContinue
     Start-Service -Name wuauserv -ErrorAction SilentlyContinue
     Write-Host "System cleanup completed! / Sistem temizligi tamamlandi!" -ForegroundColor Green
 }
 
-if ($islem -eq "2") { DISM /Online /Cleanup-Image /RestoreHealth; sfc /scannow; Write-Host "System repair completed! / Sistem onarimi tamamlandi!" -ForegroundColor Green }
-if ($islem -eq "3") { ipconfig /flushdns | Out-Null; netsh winsock reset | Out-Null; netsh int ip reset | Out-Null; Write-Host "Network reset completed! / Ag sifirlandi!" -ForegroundColor Green }
+if ($islem -eq "2") {
+    DISM /Online /Cleanup-Image /RestoreHealth
+    sfc /scannow
+    Write-Host "System repair completed! / Sistem onarimi tamamlandi!" -ForegroundColor Green
+}
+
+if ($islem -eq "3") {
+    ipconfig /flushdns | Out-Null
+    netsh winsock reset | Out-Null
+    netsh int ip reset | Out-Null
+    Write-Host "Network reset completed! / Ag sifirlandi!" -ForegroundColor Green
+}
 
 if ($islem -eq "4") {
-    $yedekYol = Hedef-Klasor-Bul; New-Item -ItemType Directory -Force -Path $yedekYol | Out-Null
-    dism /online /export-driver /destination:"$yedekYol"; Write-Host "Driver backup completed / Suruculer yedeklendi: $yedekYol" -ForegroundColor Green
+    $yedekYol = Hedef-Klasor-Bul
+    New-Item -ItemType Directory -Force -Path $yedekYol | Out-Null
+    dism /online /export-driver /destination:"$yedekYol"
+    Write-Host "Driver backup completed / Suruculer yedeklendi: $yedekYol" -ForegroundColor Green
 }
 
 if ($islem -eq "5") {
     $bulunanYol = $null
-    foreach ($drv in (Get-PSDrive -PSProvider FileSystem | Select-Object -ExpandProperty Root)) { $aday = Join-Path $drv "DriverYedek"; if (Test-Path $aday) { $bulunanYol = $aday; break } }
-    if ($bulunanYol) { pnputil /add-driver "$bulunanYol\*.inf" /subdirs /install; Write-Host "Driver restore completed! / Tum suruculer yuklendi!" -ForegroundColor Green }
-    else { Write-Host "ERROR: DriverYedek not found! / HATA: DriverYedek klasoru bulunamadi!" -ForegroundColor Red }
+    foreach ($drv in (Get-PSDrive -PSProvider FileSystem | Select-Object -ExpandProperty Root)) {
+        $aday = Join-Path $drv "DriverYedek"
+        if (Test-Path $aday) { $bulunanYol = $aday; break }
+    }
+    if ($bulunanYol) {
+        pnputil /add-driver "$bulunanYol\*.inf" /subdirs /install
+        Write-Host "Driver restore completed! / Tum suruculer yuklendi!" -ForegroundColor Green
+    } else {
+        Write-Host "ERROR: DriverYedek not found! / HATA: DriverYedek klasoru bulunamadi!" -ForegroundColor Red
+    }
 }
 
 if ($islem -eq "6") {
-    $cs = Get-CimInstance Win32_ComputerSystem; $uretici = $cs.Manufacturer; $gpular = Get-CimInstance Win32_VideoController
+    $cs = Get-CimInstance Win32_ComputerSystem
+    $uretici = $cs.Manufacturer
+    $gpular = Get-CimInstance Win32_VideoController
     if ($uretici -match "Lenovo") {
         $lenUrl = "https://" + "download.lenovo" + ".com/pccbbs/thinkvantage_en/system_update_5.08.03.59.exe"
         Winget-Veya-ResmiKur "Lenovo.SystemUpdate" $lenUrl "/VERYSILENT /NORESTART" "LenovoSU.exe"
-        $tvsu = "${env:ProgramFiles(x86)}\Lenovo\System Update\tvsu.exe"; if (Test-Path $tvsu) { Start-Process -FilePath $tvsu -ArgumentList "/CM -search R -action INSTALL -includerebootpackages 3 -noicon -noreboot" -Wait }
+        $tvsu = "${env:ProgramFiles(x86)}\Lenovo\System Update\tvsu.exe"
+        if (Test-Path $tvsu) { Start-Process -FilePath $tvsu -ArgumentList "/CM -search R -action INSTALL -includerebootpackages 3 -noicon -noreboot" -Wait }
     } elseif ($uretici -match "Dell") {
         Winget-Veya-ResmiKur "Dell.CommandUpdate" "" "" ""
-        $dcu = "$env:ProgramFiles\Dell\CommandUpdate\dcu-cli.exe"; if (-not (Test-Path $dcu)) { $dcu = "${env:ProgramFiles(x86)}\Dell\CommandUpdate\dcu-cli.exe" }
+        $dcu = "$env:ProgramFiles\Dell\CommandUpdate\dcu-cli.exe"
+        if (-not (Test-Path $dcu)) { $dcu = "${env:ProgramFiles(x86)}\Dell\CommandUpdate\dcu-cli.exe" }
         if (Test-Path $dcu) { Start-Process -FilePath $dcu -ArgumentList "/applyUpdates -silent -reboot=disable" -Wait }
     } elseif ($uretici -match "HP|Hewlett") {
         Winget-Veya-ResmiKur "HP.ImageAssistant" "" "" ""
-        $hpia = "$env:ProgramFiles\HP\HP Image Assistant\HPImageAssistant.exe"; if (-not (Test-Path $hpia)) { $hpia = "${env:ProgramFiles(x86)}\HP\HP Image Assistant\HPImageAssistant.exe" }
-        if (Test-Path $hpia) { New-Item -ItemType Directory -Force -Path "C:\DriverYedek\HP" | Out-Null; Start-Process -FilePath $hpia -ArgumentList "/Operation:Analyze /Category:All /Selection:All /Action:Install /Silent /ReportFolder:C:\DriverYedek\HP" -Wait }
+        $hpia = "$env:ProgramFiles\HP\HP Image Assistant\HPImageAssistant.exe"
+        if (-not (Test-Path $hpia)) { $hpia = "${env:ProgramFiles(x86)}\HP\HP Image Assistant\HPImageAssistant.exe" }
+        if (Test-Path $hpia) {
+            New-Item -ItemType Directory -Force -Path "C:\DriverYedek\HP" | Out-Null
+            Start-Process -FilePath $hpia -ArgumentList "/Operation:Analyze /Category:All /Selection:All /Action:Install /Silent /ReportFolder:C:\DriverYedek\HP" -Wait
+        }
     } else {
         foreach ($g in $gpular) {
             if ($g.Name -match "NVIDIA") { Winget-Veya-ResmiKur "Nvidia.App" "" "" "" }
@@ -98,40 +136,56 @@ if ($islem -eq "6") {
 # --- 1. PARCANIN SONU ---
 if ($islem -eq "7") {
     $eksikler = Get-CimInstance Win32_PnPEntity | Where-Object { $_.ConfigManagerErrorCode -ne 0 }
-    if (-not $eksikler) { Write-Host "No missing drivers! / Eksik veya sari unlemli surucu yok!" -ForegroundColor Green }
-    else {
-        $hvciYol = "HKLM:\SYSTEM\CurrentControlSet\Control\DeviceGuard\Scenarios\HypervisorEnforcedCodeIntegrity"; if (-not (Test-Path $hvciYol)) { New-Item -Path $hvciYol -Force | Out-Null }
+    if (-not $eksikler) {
+        Write-Host "No missing drivers! / Eksik veya sari unlemli surucu yok!" -ForegroundColor Green
+    } else {
+        $hvciYol = "HKLM:\SYSTEM\CurrentControlSet\Control\DeviceGuard\Scenarios\HypervisorEnforcedCodeIntegrity"
+        if (-not (Test-Path $hvciYol)) { New-Item -Path $hvciYol -Force | Out-Null }
         Set-ItemProperty -Path $hvciYol -Name "Enabled" -Value 0 -Type DWord -Force -ErrorAction SilentlyContinue
-        $ciYol = "HKLM:\SYSTEM\CurrentControlSet\Control\CI\Config"; if (-not (Test-Path $ciYol)) { New-Item -Path $ciYol -Force | Out-Null }
+        $ciYol = "HKLM:\SYSTEM\CurrentControlSet\Control\CI\Config"
+        if (-not (Test-Path $ciYol)) { New-Item -Path $ciYol -Force | Out-Null }
         Set-ItemProperty -Path $ciYol -Name "VulnerableDriverBlocklistEnable" -Value 0 -Type DWord -Force -ErrorAction SilentlyContinue
         pnputil /scan-devices | Out-Null
         try {
-            $wuSession = New-Object -ComObject Microsoft.Update.Session; $wuResults = $wuSession.CreateUpdateSearcher().Search("IsInstalled=0 and Type='Driver'")
+            $wuSession = New-Object -ComObject Microsoft.Update.Session
+            $wuResults = $wuSession.CreateUpdateSearcher().Search("IsInstalled=0 and Type='Driver'")
             for ($i = 0; $i -lt $wuResults.Updates.Count; $i++) {
-                $tek = New-Object -ComObject Microsoft.Update.UpdateColl; $tek.Add($wuResults.Updates.Item($i)) | Out-Null
+                $tek = New-Object -ComObject Microsoft.Update.UpdateColl
+                $tek.Add($wuResults.Updates.Item($i)) | Out-Null
                 Write-Host "[$($i+1)/$($wuResults.Updates.Count)] Installing / Kuruluyor: $($wuResults.Updates.Item($i).Title)" -ForegroundColor Yellow
-                $dl = $wuSession.CreateUpdateDownloader(); $dl.Updates = $tek; $dl.Download() | Out-Null
-                $inst = $wuSession.CreateUpdateInstaller(); $inst.Updates = $tek; $inst.Install() | Out-Null
+                $dl = $wuSession.CreateUpdateDownloader()
+                $dl.Updates = $tek
+                $dl.Download() | Out-Null
+                $inst = $wuSession.CreateUpdateInstaller()
+                $inst.Updates = $tek
+                $inst.Install() | Out-Null
             }
         } catch {}
         if (Get-CimInstance Win32_PnPEntity | Where-Object { $_.ConfigManagerErrorCode -ne 0 }) {
-            $sdioReg = "HKCU:\Software\Snappy Driver Installer Origin"; if (-not (Test-Path $sdioReg)) { New-Item -Path $sdioReg -Force | Out-Null }
+            $sdioReg = "HKCU:\Software\Snappy Driver Installer Origin"
+            if (-not (Test-Path $sdioReg)) { New-Item -Path $sdioReg -Force | Out-Null }
             Set-ItemProperty -Path $sdioReg -Name "LicenseAccepted" -Value 1 -Type DWord -Force -ErrorAction SilentlyContinue
             Winget-Veya-ResmiKur "GlennDelahoy.SnappyDriverInstallerOrigin" "" "" ""
-            $sdioYol = "$env:LOCALAPPDATA\Microsoft\WinGet\Links\sdio.exe"; if (Test-Path $sdioYol) { Start-Process -FilePath $sdioYol -ArgumentList "-onlyupdates -autoinstall -autoclose" -Wait }
+            $sdioYol = "$env:LOCALAPPDATA\Microsoft\WinGet\Links\sdio.exe"
+            if (Test-Path $sdioYol) { Start-Process -FilePath $sdioYol -ArgumentList "-onlyupdates -autoinstall -autoclose" -Wait }
             $sdioPkg = Get-ChildItem -Path "$env:LOCALAPPDATA\Microsoft\WinGet\Packages" -Filter "GlennDelahoy.SnappyDriverInstallerOrigin*" -Directory -ErrorAction SilentlyContinue
             if ($sdioPkg) { Remove-Item -Path "$($sdioPkg.FullName)\*\drivers\*" -Recurse -Force -ErrorAction SilentlyContinue }
         }
-        Write-Host "Rebooting in 15s... / Tum suruculer kuruldu, 15 saniye icinde yeniden baslatilacak..." -ForegroundColor Green; Start-Sleep -Seconds 15; Restart-Computer -Force
+        Write-Host "Rebooting in 15s... / Tum suruculer kuruldu, 15 saniye icinde yeniden baslatilacak..." -ForegroundColor Green
+        Start-Sleep -Seconds 15
+        Restart-Computer -Force
     }
 }
 
 if ($islem -eq "8") {
     $imajTip = Read-Host "1 - Full System Image (Tam Sistem Imaji) | 2 - Custom Folder/Drive (Secili Klasor/Surucu)"
     $hedefHarf = (Read-Host "Target Drive Letter / Hedef surucu (orn: E)").Trim().TrimEnd(":").ToUpper()
-    if ($hedefHarf -and (Test-Path "${hedefHarf}:\")) {
-        if ($imajTip -eq "1") { wbadmin start backup -backupTarget:"${hedefHarf}:" -include:C: -allCritical -quiet }
-        elseif ($imajTip -eq "2") { $kaynakYol = Read-Host "Source Path / Kaynak yol"; wbadmin start backup -backupTarget:"${hedefHarf}:" -include:"$kaynakYol" -quiet }
+    if ($hedefHarf -and (Test-Path ($hedefHarf + ":\"))) {
+        if ($imajTip -eq "1") { wbadmin start backup -backupTarget:($hedefHarf + ":") -include:C: -allCritical -quiet }
+        elseif ($imajTip -eq "2") {
+            $kaynakYol = Read-Host "Source Path / Kaynak yol"
+            wbadmin start backup -backupTarget:($hedefHarf + ":") -include:"$kaynakYol" -quiet
+        }
         Write-Host "Backup completed! / Yedekleme tamamlandi!" -ForegroundColor Green
     }
 }
@@ -142,33 +196,58 @@ if ($islem -eq "9") {
     Write-Host "Windows Disk: $osDiskNum (UEFI: $isUefi)" -ForegroundColor Yellow
     Get-Disk | Format-Table Number, FriendlyName, @{N="GB";E={[math]::Round($_.Size/1GB,1)}}, PartitionStyle, BusType -AutoSize
     $hedefDisk = Read-Host "Target Disk Number / Hedef Disk Numarasi (orn: 1)"
-    if ((Read-Host "Type EVET to confirm / Onay icin EVET yazin") -in @("YES","EVET","yes","evet") -and $hedefDisk -match "^\d+$" -and $hedefDisk -ne "$osDiskNum") {
-        if ($isUefi) { $dp = "select disk $hedefDisk`nclean`nconvert gpt`ncreate partition efi size=260`nformat quick fs=fat32 label=`"System`"`nassign letter=S`ncreate partition msr size=16`ncreate partition primary`nformat quick fs=ntfs label=`"WindowsClone`"`nassign letter=W`nexit" }
-        else { $dp = "select disk $hedefDisk`nclean`nconvert mbr`ncreate partition primary size=500`nformat quick fs=ntfs label=`"System`"`nactive`nassign letter=S`ncreate partition primary`nformat quick fs=ntfs label=`"WindowsClone`"`nassign letter=W`nexit" }
-        $dpFile = "$env:TEMP\dp_c.txt"; $dp | Out-File $dpFile -Encoding ASCII; diskpart /s $dpFile | Out-Null; Remove-Item $dpFile -Force
+    $onay9 = Read-Host "Type EVET to confirm / Onay icin EVET yazin"
+    if ($onay9 -in @("YES","EVET","yes","evet") -and $hedefDisk -match "^\d+$" -and $hedefDisk -ne "$osDiskNum") {
+        if ($isUefi) {
+            $dp = "select disk $hedefDisk`nclean`nconvert gpt`ncreate partition efi size=260`nformat quick fs=fat32 label=`"System`"`nassign letter=S`ncreate partition msr size=16`ncreate partition primary`nformat quick fs=ntfs label=`"WindowsClone`"`nassign letter=W`nexit"
+        } else {
+            $dp = "select disk $hedefDisk`nclean`nconvert mbr`ncreate partition primary size=500`nformat quick fs=ntfs label=`"System`"`nactive`nassign letter=S`ncreate partition primary`nformat quick fs=ntfs label=`"WindowsClone`"`nassign letter=W`nexit"
+        }
+        $dpFile = "$env:TEMP\dp_c.txt"
+        $dp | Out-File $dpFile -Encoding ASCII
+        diskpart /s $dpFile | Out-Null
+        Remove-Item $dpFile -Force
         $vss = (Get-WmiObject -List Win32_ShadowCopy).Create("$($env:SystemDrive)\", "ClientAccessible")
         $sObj = Get-WmiObject Win32_ShadowCopy | Where-Object { $_.ID -eq $vss.ShadowID }
-        $snap = "$env:SystemDrive\VSS_Snap"; if (Test-Path $snap) { cmd /c rmdir "$snap" 2>$null }; cmd /c mklink /d "$snap" "$($sObj.DeviceObject)\" | Out-Null
-        $wim = "W:\t_clone.wim"; dism /Capture-Image /ImageFile:"$wim" /CaptureDir:"$snap" /Name:"Clone" /Compress:fast
-        cmd /c rmdir "$snap" 2>$null; $sObj.Delete(); dism /Apply-Image /ImageFile:"$wim" /Index:1 /ApplyDir:"W:\"; Remove-Item $wim -Force
+        $snap = "$env:SystemDrive\VSS_Snap"
+        if (Test-Path $snap) { cmd /c rmdir "$snap" 2>$null }
+        cmd /c mklink /d "$snap" "$($sObj.DeviceObject)\" | Out-Null
+        $wim = "W:\t_clone.wim"
+        dism /Capture-Image /ImageFile:"$wim" /CaptureDir:"$snap" /Name:"Clone" /Compress:fast
+        cmd /c rmdir "$snap" 2>$null
+        $sObj.Delete()
+        dism /Apply-Image /ImageFile:"$wim" /Index:1 /ApplyDir:"W:\"
+        Remove-Item $wim -Force
         if ($isUefi) { bcdboot W:\Windows /s S: /f UEFI | Out-Null } else { bcdboot W:\Windows /s S: /f BIOS | Out-Null }
-        $dpClean = "select volume S`nremove letter=S`nselect volume W`nremove letter=W`nexit"; $dpCleanFile = "$env:TEMP\dp_cl.txt"; $dpClean | Out-File $dpCleanFile -Encoding ASCII; diskpart /s $dpCleanFile | Out-Null; Remove-Item $dpCleanFile -Force
+        $dpClean = "select volume S`nremove letter=S`nselect volume W`nremove letter=W`nexit"
+        $dpCleanFile = "$env:TEMP\dp_cl.txt"
+        $dpClean | Out-File $dpCleanFile -Encoding ASCII
+        diskpart /s $dpCleanFile | Out-Null
+        Remove-Item $dpCleanFile -Force
         Write-Host "C: CLONING COMPLETED! / C: KLONLAMA TAMAMLANDI!" -ForegroundColor Green
     }
 }
-# --- 2. PARCANIN SONU ---
+
 if ($islem -eq "10") {
     $macUrl = "https://" + "github" + ".com/frkomer/Bakim/releases/download/v1.0/Macrium8.zip"
-    $macDir = "C:\Windows\Temp\MacTmp"; $macZip = "$macDir\Macrium8.zip"; $macExe = "$macDir\Reflect\Reflect.exe"
+    $macDir = "C:\Windows\Temp\MacTmp"
+    $macZip = "$macDir\Macrium8.zip"
+    $macExe = "$macDir\Reflect\Reflect.exe"
     Remove-Item $macDir -Recurse -Force -ErrorAction SilentlyContinue
     New-Item -ItemType Directory -Force -Path $macDir | Out-Null
     $dlProc = Start-Process "curl.exe" -ArgumentList "-L `"$macUrl`" -o $macZip --silent" -PassThru
-    while (-not $dlProc.HasExited) { $b = if (Test-Path $macZip) { (Get-Item $macZip).Length } else { 0 }; Yesil-Cubuk "[1/2] Downloading / Indiriliyor" ([math]::Round(($b / 180000000) * 100)); Start-Sleep -Milliseconds 400 }
-    Yesil-Cubuk "[1/2] Downloading / Indiriliyor" 100; Write-Host ""
+    while (-not $dlProc.HasExited) {
+        $b = if (Test-Path $macZip) { (Get-Item $macZip).Length } else { 0 }
+        Yesil-Cubuk "[1/2] Downloading / Indiriliyor" ([math]::Round(($b / 180000000) * 100))
+        Start-Sleep -Milliseconds 400
+    }
+    Yesil-Cubuk "[1/2] Downloading / Indiriliyor" 100
+    Write-Host ""
     if ((Test-Path $macZip) -and (Get-Item $macZip).Length -gt 5000000) {
         Yesil-Cubuk "[2/2] Extracting / Hazirlaniyor" 40
         Expand-Archive -Path $macZip -DestinationPath $macDir -Force
-        Yesil-Cubuk "[2/2] Extracting / Hazirlaniyor" 100; Write-Host ""
+        Yesil-Cubuk "[2/2] Extracting / Hazirlaniyor" 100
+        Write-Host ""
     }
     if (Test-Path $macExe) {
         $kaynakDisk = Get-Disk -Number ((Get-Partition -DriveLetter $env:SystemDrive.TrimEnd(":")).DiskNumber)
@@ -178,37 +257,152 @@ if ($islem -eq "10") {
         $hedefNo = Read-Host "Target Disk Number / Hedef Disk Numarasi (orn: 1)"
         if ($hedefNo -match "^\d+$" -and $hedefNo -ne "$($kaynakDisk.Number)") {
             $hedefDisk = Get-Disk -Number ([int]$hedefNo) -ErrorAction SilentlyContinue
-            if ($hedefDisk -and (Read-Host "ALL DATA ON DISK $hedefNo ($($hedefDisk.FriendlyName)) WILL BE ERASED! Type EVET / TUM VERILER SILINECEK! EVET yazin") -in @("YES","EVET","yes","evet")) {
+            $onay10 = Read-Host "ALL DATA ON DISK $hedefNo ($($hedefDisk.FriendlyName)) WILL BE ERASED! Type EVET / TUM VERILER SILINECEK! EVET yazin"
+            if ($hedefDisk -and $onay10 -in @("YES","EVET","yes","evet")) {
                 Write-Host "Macrium Reflect launching; will auto-remove when closed! / Klonlamayi bitirip kapatinca otomatik silinecek!" -ForegroundColor Green
                 Start-Process -FilePath $macExe -Wait
             }
         }
-    } else { Write-Host "`nERROR: Macrium could not launch! / HATA: Baslatilamadi!" -ForegroundColor Red }
+    } else {
+        Write-Host "`nERROR: Macrium could not launch! / HATA: Baslatilamadi!" -ForegroundColor Red
+    }
     Remove-Item -Path $macDir -Recurse -Force -ErrorAction SilentlyContinue
     Write-Host "Cleanup finished! / Temizlik tamamlandi!" -ForegroundColor Green
 }
 
 if ($islem -eq "11") {
     Get-PSDrive -PSProvider FileSystem | Where-Object { $_.Free -gt 0 } | Format-Table Name, Used, Free -AutoSize
-    $kaynak = (Read-Host "Source Drive / Kurtarilacak disk (orn: C)").Trim().TrimEnd(":").ToUpper(); $hedef = (Read-Host "Target USB / Hedef USB (orn: E)").Trim().TrimEnd(":").ToUpper()
-    if ((Test-Path "${kaynak}:\") -and (Test-Path "${hedef}:\")) {
-        $hedefAna = "${hedef}:\Kurtarilan_$(Get-Date -Format 'yyyy-MM-dd_HHmm')"; New-Item -ItemType Directory -Force -Path $hedefAna | Out-Null
-        if (Test-Path "${kaynak}:\Users") {
-            Get-ChildItem "${kaynak}:\Users" -Directory | Where-Object { $_.Name -notin @("Public","Default","Default User","All Users") } | ForEach-Object {
-                $kYol = $_.FullName; $kAd = $_.Name
-                foreach ($kl in @("Desktop","Documents","Downloads","Pictures","Videos","Music")) { robocopy "$kYol\$kl" "$hedefAna\$kAd\$kl" /E /Z /R:1 /W:1 /NP /NFL /NDL | Out-Null }
-                foreach ($t in @("Google\Chrome","Microsoft\Edge")) {
-                    $pYol = "$kYol\AppData\Local\$t\User Data\Default"
-                    if (Test-Path $pYol) { $tAd = ($t -split "\\")[-1]; New-Item -ItemType Directory -Force -Path "$hedefAna\$kAd\${tAd}_Profil" | Out-Null; foreach ($d in @("Bookmarks","Login Data","Preferences","History")) { Copy-Item "$pYol\$d" "$hedefAna\$kAd\${tAd}_Profil" -Force -ErrorAction SilentlyContinue } }
-                }
-            }
+    $kaynak = (Read-Host "Source Drive / Kurtarilacak disk (orn: C)").Trim().TrimEnd(":").ToUpper()
+    $hedef = (Read-Host "Target USB / Hedef USB (orn: E)").Trim().TrimEnd(":").ToUpper()
+    $kaynakKok = $kaynak + ":\"
+    $hedefKok = $hedef + ":\"
+    if ((Test-Path $kaynakKok) -and (Test-Path $hedefKok)) {
+        $tarih = Get-Date -Format "yyyy-MM-dd_HHmm"
+        $hedefAna = Join-Path $hedefKok ("Kurtarilan_" + $tarih)
+        New-Item -ItemType Directory -Force -Path $hedefAna | Out-Null
+        $usersYol = Join-Path $kaynakKok "Users"
+        if (Test-Path $usersYol) {
+            $haric = @("Public","Default","Default User","All Users")
+            $kullanicilar = @(Get-ChildItem $usersYol -Directory | Where-Object { $_.Name -notin $haric })
+            $klList = @("Desktop","Documents","Downloads","Pictures","Videos","Music")
+            $tarList = @("Google\Chrome","Microsoft\Edge")
+            $dosList = @("Bookmarks","Login Data","Preferences","History")
+if ($islem -eq "13") {
+    Write-Host "`n[1/3] IP & GATEWAY INFO / IP VE MODEM BILGILERI:" -ForegroundColor Yellow
+    Get-NetIPConfiguration | Where-Object { $_.IPv4DefaultGateway -ne $null } | Select-Object InterfaceAlias, @{N="IPv4";E={$_.IPv4Address.IPAddress}}, @{N="Modem";E={$_.IPv4DefaultGateway.NextHop}} | Format-Table -AutoSize
+
+    Write-Host "[2/3] INTERNET PING TEST / INTERNET GECIKME TESTI:" -ForegroundColor Yellow
+    $ping = Test-Connection -ComputerName 8.8.8.8 -Count 2 -ErrorAction SilentlyContinue
+    if ($ping) {
+        $ort = [math]::Round(($ping | Measure-Object -Property ResponseTime -Average).Average, 1)
+        Write-Host "Internet OK / Baglanti Basarili! Ortalama Ping: $ort ms" -ForegroundColor Green
+    } else {
+        Write-Host "NO INTERNET / INTERNET BAGLANTISI YOK!" -ForegroundColor Red
+    }
+
+    Write-Host "`n[3/3] SAVED WI-FI PASSWORDS / KAYITLI WI-FI SIFRELERI:" -ForegroundColor Yellow
+    $profiller = netsh wlan show profiles | Select-String "All User Profile|Tüm Kullanıcı Profili" | ForEach-Object { ($_ -split ":")[1].Trim() }
+    if ($profiller) {
+        foreach ($p in $profiller) {
+            $detay = netsh wlan show profile name="$p" key=clear
+            $sifreSatir = $detay | Select-String "Key Content|Anahtar İçeriği"
+            $sifre = if ($sifreSatir) { ($sifreSatir -split ":")[1].Trim() } else { "(Sifresiz / Kurumsal)" }
+            Write-Host "Ag Adi: $p  -->  Sifre: $sifre" -ForegroundColor White
         }
-        $ekstra = Read-Host "Extra folder? (Enter to skip) / Ekstra klasor? (Yoksa Enter)"; if ($ekstra -and (Test-Path $ekstra)) { robocopy "$ekstra" "$hedefAna\Ekstra_$(Split-Path $ekstra -Leaf)" /E /Z /R:1 /W:1 /NP /NFL /NDL | Out-Null }
-        Write-Host "COMPLETED / KURTARMA TAMAMLANDI: $hedefAna" -ForegroundColor Green
+    } else {
+        Write-Host "No Wi-Fi profiles found / Kayitli Wi-Fi agi bulunamadi." -ForegroundColor DarkYellow
     }
 }
 
-if ($islem -eq "12") { Remove-Item "$env:APPDATA\Microsoft\Windows\PowerShell\PSReadLine\*" -Force -ErrorAction SilentlyContinue; Clear-History -ErrorAction SilentlyContinue; Write-Host "History cleared! / Gecmis silindi!" -ForegroundColor Green; Start-Sleep -Seconds 1; [Environment]::Exit(0) }
+if ($islem -eq "14") {
+    $cs = Get-CimInstance Win32_ComputerSystem
+    $bios = Get-CimInstance Win32_BIOS
+    $os = Get-CimInstance Win32_OperatingSystem
+    $oemKey = (Get-CimInstance -Query "SELECT OA3xOriginalProductKey FROM SoftwareLicensingService").OA3xOriginalProductKey
+    if (-not $oemKey) { $oemKey = "Bulunamadi / Dijital Lisans" }
+
+    $rapor = @(
+        "=== WINDOWS LISANS, DONANIM & BITLOCKER RAPORU ===",
+        "Bilgisayar Adi : $($cs.Name)",
+        "Marka / Model  : $($cs.Manufacturer) - $($cs.Model)",
+        "Seri Numarasi  : $($bios.SerialNumber)",
+        "Isletim Sistemi: $($os.Caption)",
+        "OEM Urun Anaht.: $oemKey"
+    )
+    $bl = Get-BitLockerVolume -ErrorAction SilentlyContinue
+    if ($bl) {
+        foreach ($b in $bl) {
+            $k = ($b.KeyProtector | Where-Object { $_.KeyProtectorType -eq "RecoveryPassword" } | Select-Object -ExpandProperty RecoveryPassword) -join " | "
+            if (-not $k) { $k = "Tanimli degil" }
+            $rapor += "BitLocker $($b.MountPoint): $k"
+        }
+    }
+    $rapor | ForEach-Object { Write-Host $_ -ForegroundColor Cyan }
+    $kl = Hedef-Klasor-Bul
+    New-Item -ItemType Directory -Force -Path $kl | Out-Null
+    $dosya = Join-Path $kl ("Lisans_" + $cs.Name + ".txt")
+    $rapor | Out-File -FilePath $dosya -Encoding UTF8
+    Write-Host "`nRapor kaydedildi / Saved to: $dosya" -ForegroundColor Green
+}
+
+if ($islem -eq "15") {
+    Write-Host "`n--- STARTUP APPLICATIONS / BASLANGIC UYGULAMALARI ---" -ForegroundColor Cyan
+    $bas = Get-CimInstance Win32_StartupCommand | Select-Object Name, Location
+    if ($bas) {
+        $bas | Format-Table -AutoSize
+        $onay15 = Read-Host "Disable non-essential startup items & optimize? Type EVET / Gereksizleri kapatip hizlandirmak icin EVET yazin"
+        if ($onay15 -in @("YES","EVET","yes","evet")) {
+            foreach ($ry in @("HKCU:\Software\Microsoft\Windows\CurrentVersion\Run", "HKLM:\Software\Microsoft\Windows\CurrentVersion\Run")) {
+                if (Test-Path $ry) {
+                    foreach ($pr in (Get-Item $ry).Property) {
+                        if ($pr -notmatch "SecurityHealth|WindowsDefender|Realtek|igfx|NvBackend|RtkAudUService") {
+                            Remove-ItemProperty -Path $ry -Name $pr -ErrorAction SilentlyContinue
+                            Write-Host "Kapatildi / Disabled: $pr" -ForegroundColor Yellow
+                        }
+                    }
+                }
+            }
+            Write-Host "Startup & background optimization completed! / Hizlandirma tamamlandi!" -ForegroundColor Green
+        }
+    }
+}
+
+if ($islem -eq "16") {
+    Write-Host "`n--- REMOTE DESKTOP (RDP) / UZAK MASAUSTU HAZIRLAYICI ---" -ForegroundColor Cyan
+    $onay16 = Read-Host "Enable Remote Desktop (RDP) on this PC? Type EVET / Uzak Masaustu erisimi acilsin mi? (EVET yazin)"
+    if ($onay16 -in @("YES","EVET","yes","evet")) {
+        Set-ItemProperty -Path "HKLM:\System\CurrentControlSet\Control\Terminal Server" -Name "fDenyTSConnections" -Value 0 -Force
+        Enable-NetFirewallRule -DisplayGroup "Remote Desktop" -ErrorAction SilentlyContinue
+        Enable-NetFirewallRule -DisplayGroup "Uzak Masaüstü" -ErrorAction SilentlyContinue
+        $ipList = (Get-NetIPConfiguration | Where-Object { $_.IPv4DefaultGateway -ne $null }).IPv4Address.IPAddress -join ", "
+        Write-Host "Remote Desktop (RDP) ENABLED! / Uzak Masaustu AKTIF EDILDI!" -ForegroundColor Green
+        Write-Host "PC Name / Bilgisayar Adi: $env:COMPUTERNAME  |  IP: $ipList" -ForegroundColor Yellow
+    }
+}
+
+if ($islem -eq "17") {
+    Write-Host "`n--- LAPTOP BATTERY HEALTH / BATARYA SAGLIGI ANALIZI ---" -ForegroundColor Cyan
+    $bat = Get-CimInstance Win32_Battery -ErrorAction SilentlyContinue
+    if (-not $bat) {
+        Write-Host "No battery detected / Bu cihazda batarya bulunamadi (Masaustu PC veya batarya cikarilmis)." -ForegroundColor Yellow
+    } else {
+        $xmlYol = "$env:TEMP\bat_rapor.xml"
+        powercfg /batteryreport /xml /output "$xmlYol" | Out-Null
+        if (Test-Path $xmlYol) {
+            [xml]$xml = Get-Content $xmlYol
+            $bBilgi = $xml.BatteryReport.Batteries.Battery | Select-Object -First 1
+            $tasarim = [int]$bBilgi.DesignCapacity
+            $tamSarj = [int]$bBilgi.FullChargeCapacity
+            $dongu = $bBilgi.CycleCount
+            $saglik = if ($tasarim -gt 0) { [math]::Round(($tamSarj / $tasarim) * 100, 1) } else { 0 }
+            Write-Host "Design Capacity / Fabrika Kapasitesi : $tasarim mWh" -ForegroundColor White
+            Write-Host "Full Charge / Mevcut Tam Sarj        : $tamSarj mWh" -ForegroundColor White
+            Write-Host "Cycle Count / Sarj Dongu Sayisi      : $dongu" -ForegroundColor White
+            Write-Host "Battery Health / Batarya Sagligi     : %$saglik" -ForegroundColor Green
+            Remove-Item $xmlYol -Force -ErrorAction SilentlyContinue
+        }
+    }
+}
 
 Read-Host "`nPress Enter to exit / Cikmak icin Enter'a basin"
 # --- 3. PARCANIN SONU ---
