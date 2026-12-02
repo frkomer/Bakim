@@ -7,12 +7,14 @@ function Hedef-Klasor-Bul {
     return "C:\DriverYedek"
 }
 
-Write-Host "=== YENI OZELLIKLER TEST MENUSU (13 - 15) ===" -ForegroundColor Cyan
+Write-Host "=== YENI OZELLIKLER TEST MENUSU (13 - 17) ===" -ForegroundColor Cyan
 Write-Host "13 - Network & Saved Wi-Fi Keys  (IP, Ping testi ve kayitli Wi-Fi sifreleri)" -ForegroundColor Green
 Write-Host "14 - Windows License & BitLocker (Urun anahtari, Seri No ve BitLocker yedegi)" -ForegroundColor Green
 Write-Host "15 - Startup & Speed Optimizer   (Baslangic programlari ve arka plan hizlandirma)" -ForegroundColor Green
+Write-Host "16 - Enable Remote Desktop (RDP) (Uzak Masaustu erisimini ve duvar iznini ac)" -ForegroundColor Green
+Write-Host "17 - Laptop Battery Health Check (Programsiz batarya omru ve kapasite analizi)" -ForegroundColor Green
 
-$islem = Read-Host "`nSecim Yapin (13, 14 veya 15)"
+$islem = Read-Host "`nSecim Yapin (13-17)"
 
 if ($islem -eq "13") {
     Write-Host "`n[1/3] IP & MODEM BILGILERI:" -ForegroundColor Yellow
@@ -90,6 +92,43 @@ if ($islem -eq "15") {
                 }
             }
             Write-Host "Hizlandirma tamamlandi!" -ForegroundColor Green
+        }
+    }
+}
+
+if ($islem -eq "16") {
+    Write-Host "`n--- UZAK MASAUSTU (RDP) & AG ERISIMI HAZIRLAYICI ---" -ForegroundColor Cyan
+    $onay16 = Read-Host "Bu bilgisayarda Uzak Masaustu (RDP) acilsin mi? (EVET yazin)"
+    if ($onay16 -in @("YES","EVET","yes","evet")) {
+        Set-ItemProperty -Path "HKLM:\System\CurrentControlSet\Control\Terminal Server" -Name "fDenyTSConnections" -Value 0 -Force
+        Enable-NetFirewallRule -DisplayGroup "Remote Desktop" -ErrorAction SilentlyContinue
+        Enable-NetFirewallRule -DisplayGroup "Uzak Masaüstü" -ErrorAction SilentlyContinue
+        $ipList = (Get-NetIPConfiguration | Where-Object { $_.IPv4DefaultGateway -ne $null }).IPv4Address.IPAddress -join ", "
+        Write-Host "Uzak Masaustu (RDP) AKTIF EDILDI!" -ForegroundColor Green
+        Write-Host "Bilgisayar Adi: $env:COMPUTERNAME  |  Yerel IP: $ipList" -ForegroundColor Yellow
+    }
+}
+
+if ($islem -eq "17") {
+    Write-Host "`n--- LAPTOP BATARYA SAGLIGI ANALIZI ---" -ForegroundColor Cyan
+    $bat = Get-CimInstance Win32_Battery -ErrorAction SilentlyContinue
+    if (-not $bat) {
+        Write-Host "Bu cihazda batarya bulunamadi (Masaustu PC veya batarya cikarilmis)." -ForegroundColor Yellow
+    } else {
+        $xmlYol = "$env:TEMP\bat_rapor.xml"
+        powercfg /batteryreport /xml /output "$xmlYol" | Out-Null
+        if (Test-Path $xmlYol) {
+            [xml]$xml = Get-Content $xmlYol
+            $bBilgi = $xml.BatteryReport.Batteries.Battery | Select-Object -First 1
+            $tasarim = [int]$bBilgi.DesignCapacity
+            $tamSarj = [int]$bBilgi.FullChargeCapacity
+            $dongu = $bBilgi.CycleCount
+            $saglik = if ($tasarim -gt 0) { [math]::Round(($tamSarj / $tasarim) * 100, 1) } else { 0 }
+            Write-Host "Fabrika Kapasitesi : $tasarim mWh" -ForegroundColor White
+            Write-Host "Mevcut Tam Sarj    : $tamSarj mWh" -ForegroundColor White
+            Write-Host "Sarj Dongu Sayisi  : $dongu" -ForegroundColor White
+            Write-Host "Batarya Sagligi    : %$saglik" -ForegroundColor Green
+            Remove-Item $xmlYol -Force -ErrorAction SilentlyContinue
         }
     }
 }
