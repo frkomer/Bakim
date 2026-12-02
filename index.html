@@ -45,12 +45,12 @@ Write-Host "8  - System / Custom Image Backup   (Tam sistem veya secili klasor i
 Write-Host "9  - OS-Only Live Cloner (C:)       (Program kurmadan sadece Windows C: diskini klonla)" -ForegroundColor Yellow
 Write-Host "10 - Full Disk Cloner (Macrium 8)   (Kurulumsuz calistir, disk onayi al, C+D klonla ve sil)" -ForegroundColor Yellow
 Write-Host "11 - Emergency Data Recovery        (Acilmayan diskten Masaustu, Belgeler, Tarayici kurtar)" -ForegroundColor Yellow
-Write-Host "12 - Clear PS History & Exit        (PowerShell komut gecmisini kalici sil ve cik)" -ForegroundColor Magenta
-Write-Host "13 - Network & Saved Wi-Fi Keys     (IP, Ping testi ve kayitli Wi-Fi sifrelerini goster)" -ForegroundColor Green
-Write-Host "14 - Windows License & BitLocker    (Urun anahtari, Seri No ve BitLocker anahtarini yedekle)" -ForegroundColor Green
-Write-Host "15 - Startup & Speed Optimizer      (Gereksiz baslangic programlarini ve telemetriyi kapat)" -ForegroundColor Green
-Write-Host "16 - Enable Remote Desktop (RDP)    (Uzak Masaustu erisimini ve guvenlik duvari iznini ac)" -ForegroundColor Green
-Write-Host "17 - Laptop Battery Health Check    (Programsiz batarya omru ve kapasite analizi yap)" -ForegroundColor Green
+Write-Host "12 - Network & Saved Wi-Fi Keys     (IP, Ping testi ve kayitli Wi-Fi sifrelerini goster)" -ForegroundColor Green
+Write-Host "13 - Windows License & BitLocker    (Urun anahtari, Seri No ve BitLocker anahtarini yedekle)" -ForegroundColor Green
+Write-Host "14 - Startup & Speed Optimizer      (Gereksiz baslangic programlarini ve telemetriyi kapat)" -ForegroundColor Green
+Write-Host "15 - Enable Remote Desktop (RDP)    (Uzak Masaustu erisimini ve guvenlik duvari iznini ac)" -ForegroundColor Green
+Write-Host "16 - Laptop Battery Health Check    (Programsiz batarya omru ve kapasite analizi yap)" -ForegroundColor Green
+Write-Host "17 - Clear PS History & Exit        (PowerShell komut gecmisini kalici sil ve cik)" -ForegroundColor Magenta
 
 $islem = Read-Host "`nSelect Option / Islem Secin (1-17)"
 $gecerli = @("1","2","3","4","5","6","7","8","9","10","11","12","13","14","15","16","17")
@@ -269,14 +269,6 @@ if ($islem -eq "11") {
 }
 
 if ($islem -eq "12") {
-    Remove-Item "$env:APPDATA\Microsoft\Windows\PowerShell\PSReadLine\*" -Force -ErrorAction SilentlyContinue
-    Clear-History -ErrorAction SilentlyContinue
-    Write-Host "History cleared! / Gecmis silindi!" -ForegroundColor Green
-    Start-Sleep -Seconds 1
-    [Environment]::Exit(0)
-}
-# --- 2B SONU ---
-if ($islem -eq "13") {
     Write-Host "`n[1/3] IP & GATEWAY INFO / IP VE MODEM BILGILERI:" -ForegroundColor Yellow
     Get-NetIPConfiguration | Where-Object { $_.IPv4DefaultGateway -ne $null } | Select-Object InterfaceAlias, @{N="IPv4";E={$_.IPv4Address.IPAddress}}, @{N="Modem";E={$_.IPv4DefaultGateway.NextHop}} | Format-Table -AutoSize
 
@@ -302,8 +294,8 @@ if ($islem -eq "13") {
         Write-Host "No Wi-Fi profiles found / Kayitli Wi-Fi agi bulunamadi." -ForegroundColor DarkYellow
     }
 }
-
-if ($islem -eq "14") {
+# --- 2B SONU ---
+if ($islem -eq "13") {
     $cs = Get-CimInstance Win32_ComputerSystem
     $bios = Get-CimInstance Win32_BIOS
     $os = Get-CimInstance Win32_OperatingSystem
@@ -334,13 +326,13 @@ if ($islem -eq "14") {
     Write-Host "`nRapor kaydedildi / Saved to: $dosya" -ForegroundColor Green
 }
 
-if ($islem -eq "15") {
+if ($islem -eq "14") {
     Write-Host "`n--- STARTUP APPLICATIONS / BASLANGIC UYGULAMALARI ---" -ForegroundColor Cyan
     $bas = Get-CimInstance Win32_StartupCommand | Select-Object Name, Location
     if ($bas) {
         $bas | Format-Table -AutoSize
-        $onay15 = Read-Host "Disable non-essential startup items & optimize? Type EVET / Gereksizleri kapatip hizlandirmak icin EVET yazin"
-        if ($onay15 -in @("YES","EVET","yes","evet")) {
+        $onay14 = Read-Host "Disable non-essential startup items & optimize? Type EVET / Gereksizleri kapatip hizlandirmak icin EVET yazin"
+        if ($onay14 -in @("YES","EVET","yes","evet")) {
             foreach ($ry in @("HKCU:\Software\Microsoft\Windows\CurrentVersion\Run", "HKLM:\Software\Microsoft\Windows\CurrentVersion\Run")) {
                 if (Test-Path $ry) {
                     foreach ($pr in (Get-Item $ry).Property) {
@@ -356,10 +348,10 @@ if ($islem -eq "15") {
     }
 }
 
-if ($islem -eq "16") {
+if ($islem -eq "15") {
     Write-Host "`n--- REMOTE DESKTOP (RDP) / UZAK MASAUSTU HAZIRLAYICI ---" -ForegroundColor Cyan
-    $onay16 = Read-Host "Enable Remote Desktop (RDP) on this PC? Type EVET / Uzak Masaustu erisimi acilsin mi? (EVET yazin)"
-    if ($onay16 -in @("YES","EVET","yes","evet")) {
+    $onay15 = Read-Host "Enable Remote Desktop (RDP) on this PC? Type EVET / Uzak Masaustu erisimi acilsin mi? (EVET yazin)"
+    if ($onay15 -in @("YES","EVET","yes","evet")) {
         Set-ItemProperty -Path "HKLM:\System\CurrentControlSet\Control\Terminal Server" -Name "fDenyTSConnections" -Value 0 -Force
         Enable-NetFirewallRule -DisplayGroup "Remote Desktop" -ErrorAction SilentlyContinue
         Enable-NetFirewallRule -DisplayGroup "Uzak Masaüstü" -ErrorAction SilentlyContinue
@@ -369,7 +361,7 @@ if ($islem -eq "16") {
     }
 }
 
-if ($islem -eq "17") {
+if ($islem -eq "16") {
     Write-Host "`n--- LAPTOP BATTERY HEALTH / BATARYA SAGLIGI ANALIZI ---" -ForegroundColor Cyan
     $bat = Get-CimInstance Win32_Battery -ErrorAction SilentlyContinue
     if (-not $bat) {
@@ -391,6 +383,14 @@ if ($islem -eq "17") {
             Remove-Item $xmlYol -Force -ErrorAction SilentlyContinue
         }
     }
+}
+
+if ($islem -eq "17") {
+    Remove-Item "$env:APPDATA\Microsoft\Windows\PowerShell\PSReadLine\*" -Force -ErrorAction SilentlyContinue
+    Clear-History -ErrorAction SilentlyContinue
+    Write-Host "History cleared! / Gecmis silindi!" -ForegroundColor Green
+    Start-Sleep -Seconds 1
+    [Environment]::Exit(0)
 }
 
 Read-Host "`nPress Enter to exit / Cikmak icin Enter'a basin"
