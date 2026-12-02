@@ -2,7 +2,8 @@ function Yesil-Cubuk {
     param([string]$Etiket, [int]$Yuzde)
     if ($Yuzde -gt 100) { $Yuzde = 100 }
     if ($Yuzde -lt 0) { $Yuzde = 0 }
-    $dolu = [math]::Floor($Yuzde / 4); $bos = 25 - $dolu
+    $dolu = [math]::Floor($Yuzde / 4)
+    $bos = 25 - $dolu
     $bar = (([string][char]0x2588) * $dolu) + (([string][char]0x2591) * $bos)
     Write-Host -NoNewline "`r$Etiket [$bar] %$Yuzde   " -ForegroundColor Green
 }
@@ -284,9 +285,10 @@ if ($islem -eq "11") {
         if (Test-Path $usersYol) {
             $haric = @("Public","Default","Default User","All Users")
             $kullanicilar = @(Get-ChildItem $usersYol -Directory | Where-Object { $_.Name -notin $haric })
-            $klList = @("Desktop","Documents","Downloads","Pictures","Videos","Music")
-            $tarList = @("Google\Chrome","Microsoft\Edge")
-            $dosList = @("Bookmarks","Login Data","Preferences","History")
+            foreach ($u in $kullanicilar) {
+                $kYol = $u.FullName
+                $kAd = $u.Name
+                $hedefKisi = Join-Path $hedefAna $kAd
 if ($islem -eq "13") {
     Write-Host "`n[1/3] IP & GATEWAY INFO / IP VE MODEM BILGILERI:" -ForegroundColor Yellow
     Get-NetIPConfiguration | Where-Object { $_.IPv4DefaultGateway -ne $null } | Select-Object InterfaceAlias, @{N="IPv4";E={$_.IPv4Address.IPAddress}}, @{N="Modem";E={$_.IPv4DefaultGateway.NextHop}} | Format-Table -AutoSize
