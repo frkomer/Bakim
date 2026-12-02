@@ -137,9 +137,8 @@ if ($islem -eq "6") {
 # --- 1. PARCANIN SONU ---
 if ($islem -eq "7") {
     $eksikler = Get-CimInstance Win32_PnPEntity | Where-Object { $_.ConfigManagerErrorCode -ne 0 }
-    if (-not $eksikler) {
-        Write-Host "No missing drivers! / Eksik veya sari unlemli surucu yok!" -ForegroundColor Green
-    } else {
+    if (-not $eksikler) { Write-Host "No missing drivers! / Eksik veya sari unlemli surucu yok!" -ForegroundColor Green }
+    else {
         $hvciYol = "HKLM:\SYSTEM\CurrentControlSet\Control\DeviceGuard\Scenarios\HypervisorEnforcedCodeIntegrity"
         if (-not (Test-Path $hvciYol)) { New-Item -Path $hvciYol -Force | Out-Null }
         Set-ItemProperty -Path $hvciYol -Name "Enabled" -Value 0 -Type DWord -Force -ErrorAction SilentlyContinue
@@ -154,12 +153,8 @@ if ($islem -eq "7") {
                 $tek = New-Object -ComObject Microsoft.Update.UpdateColl
                 $tek.Add($wuResults.Updates.Item($i)) | Out-Null
                 Write-Host "[$($i+1)/$($wuResults.Updates.Count)] Installing / Kuruluyor: $($wuResults.Updates.Item($i).Title)" -ForegroundColor Yellow
-                $dl = $wuSession.CreateUpdateDownloader()
-                $dl.Updates = $tek
-                $dl.Download() | Out-Null
-                $inst = $wuSession.CreateUpdateInstaller()
-                $inst.Updates = $tek
-                $inst.Install() | Out-Null
+                $dl = $wuSession.CreateUpdateDownloader(); $dl.Updates = $tek; $dl.Download() | Out-Null
+                $inst = $wuSession.CreateUpdateInstaller(); $inst.Updates = $tek; $inst.Install() | Out-Null
             }
         } catch {}
         if (Get-CimInstance Win32_PnPEntity | Where-Object { $_.ConfigManagerErrorCode -ne 0 }) {
@@ -173,8 +168,7 @@ if ($islem -eq "7") {
             if ($sdioPkg) { Remove-Item -Path "$($sdioPkg.FullName)\*\drivers\*" -Recurse -Force -ErrorAction SilentlyContinue }
         }
         Write-Host "Rebooting in 15s... / Tum suruculer kuruldu, 15 saniye icinde yeniden baslatilacak..." -ForegroundColor Green
-        Start-Sleep -Seconds 15
-        Restart-Computer -Force
+        Start-Sleep -Seconds 15; Restart-Computer -Force
     }
 }
 
@@ -183,10 +177,7 @@ if ($islem -eq "8") {
     $hedefHarf = (Read-Host "Target Drive Letter / Hedef surucu (orn: E)").Trim().TrimEnd(":").ToUpper()
     if ($hedefHarf -and (Test-Path ($hedefHarf + ":\"))) {
         if ($imajTip -eq "1") { wbadmin start backup -backupTarget:($hedefHarf + ":") -include:C: -allCritical -quiet }
-        elseif ($imajTip -eq "2") {
-            $kaynakYol = Read-Host "Source Path / Kaynak yol"
-            wbadmin start backup -backupTarget:($hedefHarf + ":") -include:"$kaynakYol" -quiet
-        }
+        elseif ($imajTip -eq "2") { $kaynakYol = Read-Host "Source Path / Kaynak yol"; wbadmin start backup -backupTarget:($hedefHarf + ":") -include:"$kaynakYol" -quiet }
         Write-Host "Backup completed! / Yedekleme tamamlandi!" -ForegroundColor Green
     }
 }
@@ -199,57 +190,29 @@ if ($islem -eq "9") {
     $hedefDisk = Read-Host "Target Disk Number / Hedef Disk Numarasi (orn: 1)"
     $onay9 = Read-Host "Type EVET to confirm / Onay icin EVET yazin"
     if ($onay9 -in @("YES","EVET","yes","evet") -and $hedefDisk -match "^\d+$" -and $hedefDisk -ne "$osDiskNum") {
-        if ($isUefi) {
-            $dp = "select disk $hedefDisk`nclean`nconvert gpt`ncreate partition efi size=260`nformat quick fs=fat32 label=`"System`"`nassign letter=S`ncreate partition msr size=16`ncreate partition primary`nformat quick fs=ntfs label=`"WindowsClone`"`nassign letter=W`nexit"
-        } else {
-            $dp = "select disk $hedefDisk`nclean`nconvert mbr`ncreate partition primary size=500`nformat quick fs=ntfs label=`"System`"`nactive`nassign letter=S`ncreate partition primary`nformat quick fs=ntfs label=`"WindowsClone`"`nassign letter=W`nexit"
-        }
-        $dpFile = "$env:TEMP\dp_c.txt"
-        $dp | Out-File $dpFile -Encoding ASCII
-        diskpart /s $dpFile | Out-Null
-        Remove-Item $dpFile -Force
+        if ($isUefi) { $dp = "select disk $hedefDisk`nclean`nconvert gpt`ncreate partition efi size=260`nformat quick fs=fat32 label=`"System`"`nassign letter=S`ncreate partition msr size=16`ncreate partition primary`nformat quick fs=ntfs label=`"WindowsClone`"`nassign letter=W`nexit" }
+        else { $dp = "select disk $hedefDisk`nclean`nconvert mbr`ncreate partition primary size=500`nformat quick fs=ntfs label=`"System`"`nactive`nassign letter=S`ncreate partition primary`nformat quick fs=ntfs label=`"WindowsClone`"`nassign letter=W`nexit" }
+        $dpFile = "$env:TEMP\dp_c.txt"; $dp | Out-File $dpFile -Encoding ASCII; diskpart /s $dpFile | Out-Null; Remove-Item $dpFile -Force
         $vss = (Get-WmiObject -List Win32_ShadowCopy).Create("$($env:SystemDrive)\", "ClientAccessible")
         $sObj = Get-WmiObject Win32_ShadowCopy | Where-Object { $_.ID -eq $vss.ShadowID }
-        $snap = "$env:SystemDrive\VSS_Snap"
-        if (Test-Path $snap) { cmd /c rmdir "$snap" 2>$null }
-        cmd /c mklink /d "$snap" "$($sObj.DeviceObject)\" | Out-Null
-        $wim = "W:\t_clone.wim"
-        dism /Capture-Image /ImageFile:"$wim" /CaptureDir:"$snap" /Name:"Clone" /Compress:fast
-        cmd /c rmdir "$snap" 2>$null
-        $sObj.Delete()
-        dism /Apply-Image /ImageFile:"$wim" /Index:1 /ApplyDir:"W:\"
-        Remove-Item $wim -Force
+        $snap = "$env:SystemDrive\VSS_Snap"; if (Test-Path $snap) { cmd /c rmdir "$snap" 2>$null }; cmd /c mklink /d "$snap" "$($sObj.DeviceObject)\" | Out-Null
+        $wim = "W:\t_clone.wim"; dism /Capture-Image /ImageFile:"$wim" /CaptureDir:"$snap" /Name:"Clone" /Compress:fast
+        cmd /c rmdir "$snap" 2>$null; $sObj.Delete(); dism /Apply-Image /ImageFile:"$wim" /Index:1 /ApplyDir:"W:\"; Remove-Item $wim -Force
         if ($isUefi) { bcdboot W:\Windows /s S: /f UEFI | Out-Null } else { bcdboot W:\Windows /s S: /f BIOS | Out-Null }
-        $dpClean = "select volume S`nremove letter=S`nselect volume W`nremove letter=W`nexit"
-        $dpCleanFile = "$env:TEMP\dp_cl.txt"
-        $dpClean | Out-File $dpCleanFile -Encoding ASCII
-        diskpart /s $dpCleanFile | Out-Null
-        Remove-Item $dpCleanFile -Force
+        $dpClean = "select volume S`nremove letter=S`nselect volume W`nremove letter=W`nexit"; $dpCleanFile = "$env:TEMP\dp_cl.txt"; $dpClean | Out-File $dpCleanFile -Encoding ASCII; diskpart /s $dpCleanFile | Out-Null; Remove-Item $dpCleanFile -Force
         Write-Host "C: CLONING COMPLETED! / C: KLONLAMA TAMAMLANDI!" -ForegroundColor Green
     }
 }
 
 if ($islem -eq "10") {
     $macUrl = "https://" + "github" + ".com/frkomer/Bakim/releases/download/v1.0/Macrium8.zip"
-    $macDir = "C:\Windows\Temp\MacTmp"
-    $macZip = "$macDir\Macrium8.zip"
-    $macExe = "$macDir\Reflect\Reflect.exe"
+    $macDir = "C:\Windows\Temp\MacTmp"; $macZip = "$macDir\Macrium8.zip"; $macExe = "$macDir\Reflect\Reflect.exe"
     Remove-Item $macDir -Recurse -Force -ErrorAction SilentlyContinue
     New-Item -ItemType Directory -Force -Path $macDir | Out-Null
     $dlProc = Start-Process "curl.exe" -ArgumentList "-L `"$macUrl`" -o $macZip --silent" -PassThru
-    while (-not $dlProc.HasExited) {
-        $b = if (Test-Path $macZip) { (Get-Item $macZip).Length } else { 0 }
-        Yesil-Cubuk "[1/2] Downloading / Indiriliyor" ([math]::Round(($b / 180000000) * 100))
-        Start-Sleep -Milliseconds 400
-    }
-    Yesil-Cubuk "[1/2] Downloading / Indiriliyor" 100
-    Write-Host ""
-    if ((Test-Path $macZip) -and (Get-Item $macZip).Length -gt 5000000) {
-        Yesil-Cubuk "[2/2] Extracting / Hazirlaniyor" 40
-        Expand-Archive -Path $macZip -DestinationPath $macDir -Force
-        Yesil-Cubuk "[2/2] Extracting / Hazirlaniyor" 100
-        Write-Host ""
-    }
+    while (-not $dlProc.HasExited) { $b = if (Test-Path $macZip) { (Get-Item $macZip).Length } else { 0 }; Yesil-Cubuk "[1/2] Downloading / Indiriliyor" ([math]::Round(($b / 180000000) * 100)); Start-Sleep -Milliseconds 400 }
+    Yesil-Cubuk "[1/2] Downloading / Indiriliyor" 100; Write-Host ""
+    if ((Test-Path $macZip) -and (Get-Item $macZip).Length -gt 5000000) { Yesil-Cubuk "[2/2] Extracting / Hazirlaniyor" 40; Expand-Archive -Path $macZip -DestinationPath $macDir -Force; Yesil-Cubuk "[2/2] Extracting / Hazirlaniyor" 100; Write-Host "" }
     if (Test-Path $macExe) {
         $kaynakDisk = Get-Disk -Number ((Get-Partition -DriveLetter $env:SystemDrive.TrimEnd(":")).DiskNumber)
         Write-Host "`n--- AVAILABLE DISKS / MEVCUT DISKLER ---" -ForegroundColor Cyan
@@ -259,18 +222,13 @@ if ($islem -eq "10") {
         if ($hedefNo -match "^\d+$" -and $hedefNo -ne "$($kaynakDisk.Number)") {
             $hedefDisk = Get-Disk -Number ([int]$hedefNo) -ErrorAction SilentlyContinue
             $onay10 = Read-Host "ALL DATA ON DISK $hedefNo ($($hedefDisk.FriendlyName)) WILL BE ERASED! Type EVET / TUM VERILER SILINECEK! EVET yazin"
-            if ($hedefDisk -and $onay10 -in @("YES","EVET","yes","evet")) {
-                Write-Host "Macrium Reflect launching; will auto-remove when closed! / Klonlamayi bitirip kapatinca otomatik silinecek!" -ForegroundColor Green
-                Start-Process -FilePath $macExe -Wait
-            }
+            if ($hedefDisk -and $onay10 -in @("YES","EVET","yes","evet")) { Write-Host "Macrium Reflect launching; will auto-remove when closed! / Klonlamayi bitirip kapatinca otomatik silinecek!" -ForegroundColor Green; Start-Process -FilePath $macExe -Wait }
         }
-    } else {
-        Write-Host "`nERROR: Macrium could not launch! / HATA: Baslatilamadi!" -ForegroundColor Red
-    }
+    } else { Write-Host "`nERROR: Macrium could not launch! / HATA: Baslatilamadi!" -ForegroundColor Red }
     Remove-Item -Path $macDir -Recurse -Force -ErrorAction SilentlyContinue
     Write-Host "Cleanup finished! / Temizlik tamamlandi!" -ForegroundColor Green
 }
-
+# --- 2A SONU ---
 if ($islem -eq "11") {
     Get-PSDrive -PSProvider FileSystem | Where-Object { $_.Free -gt 0 } | Format-Table Name, Used, Free -AutoSize
     $k = (Read-Host "Source Drive / Kurtarilacak disk (orn: C)").Trim().TrimEnd(":").ToUpper()
@@ -290,6 +248,34 @@ if ($islem -eq "11") {
                     robocopy ($yol + "\" + $kl) ($hedef + "\" + $kl) /E /Z /R:1 /W:1 /NP /NFL /NDL | Out-Null
                 }
                 foreach ($t in @("Google\Chrome","Microsoft\Edge")) {
+                    $p = $yol + "\AppData\Local\" + $t + "\User Data\Default"
+                    if (Test-Path $p) {
+                        $tAd = ($t -split "\\")[-1]
+                        $pHedef = $hedef + "\" + $tAd + "_Profil"
+                        New-Item -ItemType Directory -Force -Path $pHedef | Out-Null
+                        foreach ($d in @("Bookmarks","Login Data","Preferences","History")) {
+                            Copy-Item ($p + "\" + $d) $pHedef -Force -ErrorAction SilentlyContinue
+                        }
+                    }
+                }
+            }
+        }
+        $ek = Read-Host "Extra folder? (Enter to skip) / Ekstra klasor? (Yoksa Enter)"
+        if ($ek -and (Test-Path $ek)) {
+            robocopy $ek ($ana + "\Ekstra_" + (Split-Path $ek -Leaf)) /E /Z /R:1 /W:1 /NP /NFL /NDL | Out-Null
+        }
+        Write-Host "COMPLETED / KURTARMA TAMAMLANDI: $ana" -ForegroundColor Green
+    }
+}
+
+if ($islem -eq "12") {
+    Remove-Item "$env:APPDATA\Microsoft\Windows\PowerShell\PSReadLine\*" -Force -ErrorAction SilentlyContinue
+    Clear-History -ErrorAction SilentlyContinue
+    Write-Host "History cleared! / Gecmis silindi!" -ForegroundColor Green
+    Start-Sleep -Seconds 1
+    [Environment]::Exit(0)
+}
+# --- 2B SONU ---
 if ($islem -eq "13") {
     Write-Host "`n[1/3] IP & GATEWAY INFO / IP VE MODEM BILGILERI:" -ForegroundColor Yellow
     Get-NetIPConfiguration | Where-Object { $_.IPv4DefaultGateway -ne $null } | Select-Object InterfaceAlias, @{N="IPv4";E={$_.IPv4Address.IPAddress}}, @{N="Modem";E={$_.IPv4DefaultGateway.NextHop}} | Format-Table -AutoSize
