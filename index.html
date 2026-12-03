@@ -1,13 +1,3 @@
-function Yesil-Cubuk {
-    param([string]$Etiket, [int]$Yuzde)
-    if ($Yuzde -gt 100) { $Yuzde = 100 }
-    if ($Yuzde -lt 0) { $Yuzde = 0 }
-    $dolu = [math]::Floor($Yuzde / 4)
-    $bos = 25 - $dolu
-    $bar = (([string][char]0x2588) * $dolu) + (([string][char]0x2591) * $bos)
-    Write-Host -NoNewline "`r$Etiket [$bar] %$Yuzde   " -ForegroundColor Green
-}
-
 Write-Host "=== SYSTEM MAINTENANCE, DRIVERS & CLONING / BAKIM, SURUCU & KLONLAMA ===" -ForegroundColor Cyan
 Write-Host "1  - Disk Cleanup & Temp Clean        (Gereksiz gecici dosyalari ve onbellegi temizle)" -ForegroundColor Yellow
 Write-Host "2  - SFC /scannow System Repair       (Bozuk Windows sistem dosyalarini tara ve onar)" -ForegroundColor Yellow
@@ -19,11 +9,18 @@ Write-Host "7  - Battery & Disk Health Report     (Pil sagligi raporu ve SMART d
 Write-Host "8  - System Info & License Key        (Donanim ozeti ve Windows urun anahtari)" -ForegroundColor Yellow
 Write-Host "9  - Disk Management & Partitions     (Disk Yonetimi ve bolumleri ac)" -ForegroundColor Yellow
 Write-Host "10 - Full Disk Cloner & Backup        (Macrium Reflect 8 - Klonlama, Imaj & Kurtarma)" -ForegroundColor Green
+Write-Host "11 - High Performance Power Plan      (Yuksek Performans guc planini aktif et)" -ForegroundColor Yellow
+Write-Host "12 - Toggle Fast Startup              (Hizli Baslatma ayarini ac veya kapat)" -ForegroundColor Yellow
+Write-Host "13 - Enable Remote Desktop (RDP)      (Uzak Masaustu baglantisini ac)" -ForegroundColor Yellow
+Write-Host "14 - Network File Sharing Fix         (Ag paylasimi ve yazici kesif ayarlarini ac)" -ForegroundColor Yellow
+Write-Host "15 - Windows Defender Quick Scan      (Hizli virus ve zararli yazilim taramasi yap)" -ForegroundColor Yellow
+Write-Host "16 - System Restore Point Create      (Yeni Sistem Geri Yukleme noktasi olustur)" -ForegroundColor Yellow
+Write-Host "17 - Clear Windows Update Cache       (Takilan Windows guncelleme onbellegini sifirla)" -ForegroundColor Yellow
 Write-Host "0  - Return to Main Menu              (Ana Menuye Don)" -ForegroundColor Magenta
 
-$sec = Read-Host "`nSelect Option / Islem Secin (0-10)"
+$sec = Read-Host "`nSelect Option / Islem Secin (0-17)"
 if ($sec -eq "0") { return }
-if ($sec -notin @("1","2","3","4","5","6","7","8","9","10")) { Read-Host "Invalid / Gecersiz secim! Enter"; return }
+if ($sec -notin @("1","2","3","4","5","6","7","8","9","10","11","12","13","14","15","16","17")) { Read-Host "Invalid / Gecersiz secim! Enter"; return }
 
 if ($sec -eq "1") {
     Write-Host "`nCleaning temporary files... / Gecici dosyalar temizleniyor..." -ForegroundColor Cyan
@@ -65,6 +62,7 @@ if ($sec -eq "6") {
 if ($sec -eq "7") {
     Write-Host "`n--- DISK HEALTH (SMART) & BATTERY REPORT ---" -ForegroundColor Cyan
     Get-PhysicalDisk | Format-Table FriendlyName, MediaType, HealthStatus, OperationalStatus, @{N="GB";E={[math]::Round($_.Size/1GB,1)}} -AutoSize
+    Get-PhysicalDisk | Get-StorageReliabilityCounter | Select-Object DeviceId, Temperature, ReadErrorsTotal, ReadErrorsUncorrected, Wear | Format-Table -AutoSize
     powercfg /batteryreport /output "$env:TEMP\battery.html" 2>$null
     if (Test-Path "$env:TEMP\battery.html") { Start-Process "$env:TEMP\battery.html" }
 }
@@ -73,7 +71,6 @@ if ($sec -eq "8") {
     Write-Host "`n--- SYSTEM INFO & WINDOWS KEY ---" -ForegroundColor Cyan
     Get-ComputerInfo | Select-Object WindowsProductName, WindowsVersion, OsBuildNumber, CsManufacturer, CsModel, CsSystemType | Format-List
     $key = (Get-WmiObject -query 'select * from SoftwareLicensingService').OA3xOriginalProductKey
-    if (Test-Path "$env:TEMP\battery.html") { Remove-Item "$env:TEMP\battery.html" -Force -ErrorAction SilentlyContinue }
     if ($key) { Write-Host "BIOS OEM Windows Key: $key" -ForegroundColor Green }
 }
 
@@ -81,7 +78,7 @@ if ($sec -eq "9") {
     Write-Host "`nOpening Disk Management... / Disk Yonetimi aciliyor..." -ForegroundColor Cyan
     Start-Process "diskmgmt.msc"
 }
-# --- 2A SONU ---
+
 if ($sec -eq "10") {
     Write-Host "`n--- MACRIUM REFLECT 8 (CLONE, BACKUP & RESCUE) ---" -ForegroundColor Cyan
     $macUrl = "https://" + "github" + ".com/frkomer/Bakim/releases/download/v1.0/Macrium8.zip"
@@ -109,6 +106,59 @@ if ($sec -eq "10") {
     Write-Host "Cleaning up temporary files... / Gecici dosyalar temizleniyor..." -ForegroundColor Cyan
     Remove-Item $zipYol -Force -ErrorAction SilentlyContinue
     Remove-Item $klasor -Recurse -Force -ErrorAction SilentlyContinue
+}
+# --- 2A SONU ---
+if ($sec -eq "11") {
+    Write-Host "`nActivating High Performance Power Plan..." -ForegroundColor Cyan
+    powercfg /setactive 8c5e7fda-e8bf-4a96-9a85-a6e23a8c635c
+    Write-Host "COMPLETED / Yuksek Performans aktif edildi!" -ForegroundColor Green
+}
+
+if ($sec -eq "12") {
+    Write-Host "`n--- FAST STARTUP / HIZLI BASLATMA ---" -ForegroundColor Cyan
+    Write-Host "1 - Enable Fast Startup (Ac)" -ForegroundColor Yellow
+    Write-Host "2 - Disable Fast Startup (Kapat)" -ForegroundColor Yellow
+    $fs = Read-Host "Select (1 veya 2)"
+    $val = if ($fs -eq "1") { 1 } else { 0 }
+    Set-ItemProperty -Path "HKLM:\SYSTEM\CurrentControlSet\Control\Session Manager\Power" -Name "HiberbootEnabled" -Value $val -ErrorAction SilentlyContinue
+    Write-Host "COMPLETED / Hizli Baslatma guncellendi!" -ForegroundColor Green
+}
+
+if ($sec -eq "13") {
+    Write-Host "`nEnabling Remote Desktop (RDP)..." -ForegroundColor Cyan
+    Set-ItemProperty -Path "HKLM:\System\CurrentControlSet\Control\Terminal Server" -Name "fDenyTSConnections" -Value 0
+    Enable-NetFirewallRule -DisplayGroup "Remote Desktop" -ErrorAction SilentlyContinue
+    Write-Host "COMPLETED / Uzak Masaustu aktif edildi!" -ForegroundColor Green
+}
+
+if ($sec -eq "14") {
+    Write-Host "`nEnabling Network Discovery & File Sharing..." -ForegroundColor Cyan
+    netsh advfirewall firewall set rule group="File and Printer Sharing" new enable=Yes | Out-Null
+    netsh advfirewall firewall set rule group="Network Discovery" new enable=Yes | Out-Null
+    Write-Host "COMPLETED / Ag ve dosya paylasimi aktif edildi!" -ForegroundColor Green
+}
+
+if ($sec -eq "15") {
+    Write-Host "`nRunning Windows Defender Quick Scan..." -ForegroundColor Cyan
+    Start-MpScan -ScanType QuickScan
+    Write-Host "COMPLETED / Hizli tarama tamamlandi!" -ForegroundColor Green
+}
+
+if ($sec -eq "16") {
+    Write-Host "`nCreating System Restore Point..." -ForegroundColor Cyan
+    Enable-ComputerRestore -Drive "C:\" -ErrorAction SilentlyContinue
+    Checkpoint-Computer -Description "FRKOMER_Teknik_Servis_Yedek" -RestorePointType "MODIFY_SETTINGS"
+    Write-Host "COMPLETED / Sistem Geri Yukleme noktasi olusturuldu!" -ForegroundColor Green
+}
+
+if ($sec -eq "17") {
+    Write-Host "`nClearing Windows Update Cache..." -ForegroundColor Cyan
+    Stop-Service wuauserv -Force -ErrorAction SilentlyContinue
+    Stop-Service bits -Force -ErrorAction SilentlyContinue
+    Remove-Item "C:\Windows\SoftwareDistribution\*" -Recurse -Force -ErrorAction SilentlyContinue
+    Start-Service wuauserv -ErrorAction SilentlyContinue
+    Start-Service bits -ErrorAction SilentlyContinue
+    Write-Host "COMPLETED / Windows Update onbellegi sifirlandi!" -ForegroundColor Green
 }
 # --- 2B SONU ---
 Read-Host "`nPress Enter to return / Ana menuye donmek icin Enter'a basin"
