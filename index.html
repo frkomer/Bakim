@@ -214,16 +214,8 @@ if ($islem -eq "10") {
     Yesil-Cubuk "[1/2] Downloading / Indiriliyor" 100; Write-Host ""
     if ((Test-Path $macZip) -and (Get-Item $macZip).Length -gt 5000000) { Yesil-Cubuk "[2/2] Extracting / Hazirlaniyor" 40; Expand-Archive -Path $macZip -DestinationPath $macDir -Force; Yesil-Cubuk "[2/2] Extracting / Hazirlaniyor" 100; Write-Host "" }
     if (Test-Path $macExe) {
-        $kaynakDisk = Get-Disk -Number ((Get-Partition -DriveLetter $env:SystemDrive.TrimEnd(":")).DiskNumber)
-        Write-Host "`n--- AVAILABLE DISKS / MEVCUT DISKLER ---" -ForegroundColor Cyan
-        Get-Disk | Format-Table Number, FriendlyName, @{N="GB";E={[math]::Round($_.Size/1GB,1)}}, PartitionStyle, BusType -AutoSize
-        Write-Host "Source OS Disk / Kaynak Sistem Diski: Disk $($kaynakDisk.Number) ($($kaynakDisk.FriendlyName))" -ForegroundColor Yellow
-        $hedefNo = Read-Host "Target Disk Number / Hedef Disk Numarasi (orn: 1)"
-        if ($hedefNo -match "^\d+$" -and $hedefNo -ne "$($kaynakDisk.Number)") {
-            $hedefDisk = Get-Disk -Number ([int]$hedefNo) -ErrorAction SilentlyContinue
-            $onay10 = Read-Host "ALL DATA ON DISK $hedefNo ($($hedefDisk.FriendlyName)) WILL BE ERASED! Type EVET / TUM VERILER SILINECEK! EVET yazin"
-            if ($hedefDisk -and $onay10 -in @("YES","EVET","yes","evet")) { Write-Host "Macrium Reflect launching; will auto-remove when closed! / Klonlamayi bitirip kapatinca otomatik silinecek!" -ForegroundColor Green; Start-Process -FilePath $macExe -Wait }
-        }
+        Write-Host "Macrium Reflect launching; will auto-remove when closed! / Programi bitirip kapatinca otomatik silinecek!" -ForegroundColor Green
+        Start-Process -FilePath $macExe -Wait
     } else { Write-Host "`nERROR: Macrium could not launch! / HATA: Baslatilamadi!" -ForegroundColor Red }
     Remove-Item -Path $macDir -Recurse -Force -ErrorAction SilentlyContinue
     Write-Host "Cleanup finished! / Temizlik tamamlandi!" -ForegroundColor Green
