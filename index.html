@@ -104,6 +104,8 @@ if ($islem -eq "6") {
     $cs = Get-CimInstance Win32_ComputerSystem
     $uretici = $cs.Manufacturer
     $gpular = Get-CimInstance Win32_VideoController
+    $cpu = (Get-CimInstance Win32_Processor | Select-Object -First 1).Name
+
     if ($uretici -match "Lenovo") {
         $lenUrl = "https://" + "download.lenovo" + ".com/pccbbs/thinkvantage_en/system_update_5.08.03.59.exe"
         Winget-Veya-ResmiKur "Lenovo.SystemUpdate" $lenUrl "/VERYSILENT /NORESTART" "LenovoSU.exe"
@@ -122,19 +124,39 @@ if ($islem -eq "6") {
             New-Item -ItemType Directory -Force -Path "C:\DriverYedek\HP" | Out-Null
             Start-Process -FilePath $hpia -ArgumentList "/Operation:Analyze /Category:All /Selection:All /Action:Install /Silent /ReportFolder:C:\DriverYedek\HP" -Wait
         }
+    } elseif ($uretici -match "Monster") {
+        winget install --id 9P74P1053L41 --source msstore --silent --accept-source-agreements --accept-package-agreements | Out-Null
+        pnputil /scan-devices | Out-Null
+    } elseif ($uretici -match "ASUS") {
+        winget install --id 9N7R5S6B0ZZH --source msstore --silent --accept-source-agreements --accept-package-agreements | Out-Null
+        pnputil /scan-devices | Out-Null
+    } elseif ($uretici -match "Acer") {
+        winget install --id 9NBLGGH4X16R --source msstore --silent --accept-source-agreements --accept-package-agreements | Out-Null
+        pnputil /scan-devices | Out-Null
     } else {
-        foreach ($g in $gpular) {
-            if ($g.Name -match "NVIDIA") { Winget-Veya-ResmiKur "Nvidia.App" "" "" "" }
-            elseif ($g.Name -match "AMD|Radeon") { Winget-Veya-ResmiKur "AMD.Adrenalin" "" "" "" }
-            elseif ($g.Name -match "Intel") {
-                $intUrl = "https://" + "dsadata.intel" + ".com/installer"
-                Winget-Veya-ResmiKur "Intel.IntelDriverAndSupportAssistant" $intUrl "/quiet /norestart" "IntelDSA.exe"
-            }
+        pnputil /scan-devices | Out-Null
+    }
+
+    if ($cpu -match "Ryzen") {
+        Winget-Veya-ResmiKur "AMD.RyzenMaster" "" "" ""
+    }
+
+    foreach ($g in $gpular) {
+        if ($g.Name -match "NVIDIA") {
+            Winget-Veya-ResmiKur "Nvidia.NvidiaApp" "" "" ""
+            Winget-Veya-ResmiKur "Nvidia.GeForceExperience" "" "" ""
+            winget install --id 9NF8H0H7WMLT --source msstore --silent --accept-source-agreements --accept-package-agreements | Out-Null
+            Winget-Veya-ResmiKur "Nvidia.PhysX" "" "" ""
+        } elseif ($g.Name -match "AMD|Radeon") {
+            Winget-Veya-ResmiKur "AMD.Adrenalin" "" "" ""
+        } elseif ($g.Name -match "Intel") {
+            $intUrl = "https://" + "dsadata.intel" + ".com/installer"
+            Winget-Veya-ResmiKur "Intel.IntelDriverAndSupportAssistant" $intUrl "/quiet /norestart" "IntelDSA.exe"
         }
     }
     Write-Host "All OEM & GPU drivers installed! / Tum marka ve ekran karti suruculeri kuruldu!" -ForegroundColor Green
 }
-# --- 1. PARCANIN SONU ---
+
 if ($islem -eq "7") {
     $eksikler = Get-CimInstance Win32_PnPEntity | Where-Object { $_.ConfigManagerErrorCode -ne 0 }
     if (-not $eksikler) { Write-Host "No missing drivers! / Eksik veya sari unlemli surucu yok!" -ForegroundColor Green }
@@ -220,7 +242,7 @@ if ($islem -eq "10") {
     Remove-Item -Path $macDir -Recurse -Force -ErrorAction SilentlyContinue
     Write-Host "Cleanup finished! / Temizlik tamamlandi!" -ForegroundColor Green
 }
-# --- 2A SONU ---
+
 if ($islem -eq "11") {
     Get-PSDrive -PSProvider FileSystem | Where-Object { $_.Free -gt 0 } | Format-Table Name, Used, Free -AutoSize
     $k = (Read-Host "Source Drive / Kurtarilacak disk (orn: C)").Trim().TrimEnd(":").ToUpper()
@@ -286,7 +308,7 @@ if ($islem -eq "12") {
         Write-Host "No Wi-Fi profiles found / Kayitli Wi-Fi agi bulunamadi." -ForegroundColor DarkYellow
     }
 }
-# --- 2B SONU ---
+
 if ($islem -eq "13") {
     $cs = Get-CimInstance Win32_ComputerSystem
     $bios = Get-CimInstance Win32_BIOS
@@ -386,4 +408,4 @@ if ($islem -eq "17") {
 }
 
 Read-Host "`nPress Enter to exit / Cikmak icin Enter'a basin"
-# --- 3. PARCANIN SONU ---
+
