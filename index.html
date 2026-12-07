@@ -50,10 +50,11 @@ Write-Host "13 - Windows License & BitLocker    (Urun anahtari, Seri No ve BitLo
 Write-Host "14 - Startup & Speed Optimizer      (Gereksiz baslangic programlarini ve telemetriyi kapat)" -ForegroundColor Green
 Write-Host "15 - Enable Remote Desktop (RDP)    (Uzak Masaustu erisimini ve guvenlik duvari iznini ac)" -ForegroundColor Green
 Write-Host "16 - Laptop Battery Health Check    (Programsiz batarya omru ve kapasite analizi yap)" -ForegroundColor Green
-Write-Host "17 - Clear PS History & Exit        (PowerShell komut gecmisini kalici sil ve cik)" -ForegroundColor Magenta
+Write-Host "17 - Remote Support & Extra Tools   (RustDesk, 3DP Net, VCRedist AIO & 7-Zip Alt Menusu)" -ForegroundColor Cyan
+Write-Host "18 - Clear PS History & Exit        (PowerShell komut gecmisini kalici sil ve cik)" -ForegroundColor Magenta
 
-$islem = Read-Host "`nSelect Option / Islem Secin (1-17)"
-$gecerli = @("1","2","3","4","5","6","7","8","9","10","11","12","13","14","15","16","17")
+$islem = Read-Host "`nSelect Option / Islem Secin (1-18)"
+$gecerli = @("1","2","3","4","5","6","7","8","9","10","11","12","13","14","15","16","17","18")
 if ($islem -notin $gecerli) { Read-Host "Invalid / Gecersiz secim! Enter"; return }
 
 if ($islem -eq "1") {
@@ -398,8 +399,92 @@ if ($islem -eq "16") {
         }
     }
 }
-
 if ($islem -eq "17") {
+    Write-Host "`n=== REMOTE SUPPORT & EXTRA TOOLS / UZAKTAN DESTEK & EK ARACLAR ===" -ForegroundColor Cyan
+    Write-Host "1 - Remote Support Client (RustDesk)  (Kurulumsuz uzaktan destek baslat, bitince sil)" -ForegroundColor Yellow
+    Write-Host "2 - Offline Network Driver (3DP Net)  (Internetsiz ag karti surucusu kur ve sil)" -ForegroundColor Yellow
+    Write-Host "3 - Visual C++ Redistributable AIO    (Tum 2005-2022 VC++ paketlerini kur ve sil)" -ForegroundColor Yellow
+    Write-Host "4 - 7-Zip x64 Archiver                (7-Zip sessiz kur ve kurulum dosyasini sil)" -ForegroundColor Yellow
+    Write-Host "0 - Ana Menuye Don`n" -ForegroundColor Gray
+    $alt = Read-Host "Alt Secim (0-4)"
+
+    if ($alt -eq "1") {
+        Write-Host "`n[17-1] RustDesk Uzaktan Destek istemcisi indiriliyor..." -ForegroundColor Cyan
+        $rdTmp = "$env:TEMP\RustDesk_Support.exe"
+        $rdRel = ("https://" + "github" + ".com/frkomer/Bakim/releases/download/v1.0/RustDesk.exe")
+        & curl.exe -L --ssl-no-revoke $rdRel -o $rdTmp --silent
+        if (-not (Test-Path $rdTmp) -or (Get-Item $rdTmp).Length -lt 5000000) {
+            try {
+                $rdApi = Invoke-RestMethod -Uri ("https://" + "api.github" + ".com/repos/rustdesk/rustdesk/releases/latest")
+                $rdUrl = ($rdApi.assets | Where-Object { $_.name -like "*x86_64.exe" -and $_.name -notlike "*msi*" } | Select-Object -First 1).browser_download_url
+                if ($rdUrl) { & curl.exe -L --ssl-no-revoke $rdUrl -o $rdTmp --silent }
+            } catch {}
+        }
+        if (Test-Path $rdTmp) {
+            Unblock-File -Path $rdTmp -ErrorAction SilentlyContinue
+            Write-Host "RustDesk acildi. Destek bittiginde pencereyi kapatin, dosya otomatik silinecek..." -ForegroundColor Green
+            Start-Process -FilePath $rdTmp -Wait
+            Remove-Item -Path $rdTmp -Force -ErrorAction SilentlyContinue
+            Write-Host "RustDesk gecici dosyasi sistemden tamamen silindi!" -ForegroundColor Green
+        } else { Write-Host "RustDesk indirilemedi!" -ForegroundColor Red }
+    }
+
+    if ($alt -eq "2") {
+        Write-Host "`n[17-2] 3DP Net Cevrimdisi Ag Surucu Paketi indiriliyor..." -ForegroundColor Cyan
+        $netTmp = "$env:TEMP\3DP_Net.exe"
+        $netRel = ("https://" + "github" + ".com/frkomer/Bakim/releases/download/v1.0/3DP_Net.exe")
+        & curl.exe -L --ssl-no-revoke $netRel -o $netTmp --silent
+        if ((Test-Path $netTmp) -and (Get-Item $netTmp).Length -gt 50000000) {
+            Unblock-File -Path $netTmp -ErrorAction SilentlyContinue
+            Write-Host "3DP Net aciliyor. Surucu kurulumu bitince pencereyi kapatin, dosya silinecek..." -ForegroundColor Green
+            Start-Process -FilePath $netTmp -Wait
+            Remove-Item -Path $netTmp -Force -ErrorAction SilentlyContinue
+            Remove-Item -Path "C:\3DP" -Recurse -Force -ErrorAction SilentlyContinue
+            Write-Host "3DP Net kurulum ve cikartma klasorleri tamamen silindi!" -ForegroundColor Green
+        } else { Write-Host "3DP_Net.exe indirilemedi veya boyut eksik!" -ForegroundColor Red }
+    }
+
+    if ($alt -eq "3") {
+        Write-Host "`n[17-3] Visual C++ AIO (2005-2022) sessiz kuruluyor..." -ForegroundColor Cyan
+        $vcDir = "$env:TEMP\VCRedistTmp"; New-Item -ItemType Directory -Force -Path $vcDir | Out-Null
+        $vcZip = "$vcDir\VCRedist_All.zip"
+        $vcRel = ("https://" + "github" + ".com/frkomer/Bakim/releases/download/v1.0/VCRedist_All.zip")
+        & curl.exe -L --ssl-no-revoke $vcRel -o $vcZip --silent
+        if (-not (Test-Path $vcZip) -or (Get-Item $vcZip).Length -lt 10000000) {
+            try {
+                $vcApi = Invoke-RestMethod -Uri ("https://" + "api.github" + ".com/repos/abbodi1406/vcredist/releases/latest")
+                $vcUrl = ($vcApi.assets | Where-Object { $_.name -like "*VisualCppRedist_AIO_x86_x64*.zip" } | Select-Object -First 1).browser_download_url
+                if ($vcUrl) { & curl.exe -L --ssl-no-revoke $vcUrl -o $vcZip --silent }
+            } catch {}
+        }
+        if ((Test-Path $vcZip) -and (Get-Item $vcZip).Length -gt 10000000) {
+            Unblock-File -Path $vcZip -ErrorAction SilentlyContinue
+            Expand-Archive -Path $vcZip -DestinationPath $vcDir -Force
+            $vcExe = Get-ChildItem -Path $vcDir -Filter "VisualCppRedist_AIO*.exe" -Recurse | Select-Object -First 1
+            if ($vcExe) {
+                Unblock-File -Path $vcExe.FullName -ErrorAction SilentlyContinue
+                Start-Process -FilePath $vcExe.FullName -ArgumentList "/ai /gm2" -Wait
+            }
+            Write-Host "Tum Visual C++ paketleri kuruldu ve arsiv silindi!" -ForegroundColor Green
+        } else { Write-Host "VCRedist_All.zip indirilemedi!" -ForegroundColor Red }
+        Remove-Item -Path $vcDir -Recurse -Force -ErrorAction SilentlyContinue
+    }
+
+    if ($alt -eq "4") {
+        Write-Host "`n[17-4] 7-Zip x64 sessiz kuruluyor..." -ForegroundColor Cyan
+        $zMsi = "$env:TEMP\7z-x64.msi"
+        $zRel = ("https://" + "github" + ".com/frkomer/Bakim/releases/download/v1.0/7z-x64.msi")
+        & curl.exe -L --ssl-no-revoke $zRel -o $zMsi --silent
+        if ((Test-Path $zMsi) -and (Get-Item $zMsi).Length -gt 1000000) {
+            Unblock-File -Path $zMsi -ErrorAction SilentlyContinue
+            Start-Process -FilePath "msiexec.exe" -ArgumentList @("/i", $zMsi, "/qn", "/norestart") -Wait
+            Write-Host "7-Zip x64 kuruldu ve kurulum dosyasi silindi!" -ForegroundColor Green
+        } else { Write-Host "7z-x64.msi indirilemedi!" -ForegroundColor Red }
+        Remove-Item -Path $zMsi -Force -ErrorAction SilentlyContinue
+    }
+}
+
+if ($islem -eq "18") {
     Remove-Item "$env:APPDATA\Microsoft\Windows\PowerShell\PSReadLine\*" -Force -ErrorAction SilentlyContinue
     Clear-History -ErrorAction SilentlyContinue
     Write-Host "History cleared! / Gecmis silindi!" -ForegroundColor Green
